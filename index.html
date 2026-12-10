@@ -1,0 +1,3371 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>TRIAC 3D Studio — BT136 (TO-220)</title>
+
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+
+  <!-- Google Fonts: Inter & JetBrains Mono -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;600;700&display=swap" rel="stylesheet" />
+
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', 'sans-serif'],
+            mono: ['JetBrains Mono', 'monospace']
+          }
+        }
+      }
+    };
+  </script>
+
+  <!-- Import Map Three.js ES Modules (three@0.160.0 dari CDN jsdelivr) -->
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+        "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
+      }
+    }
+  </script>
+
+  <style>
+    :root {
+      --dark-glass-bg: rgba(15, 23, 42, 0.84);
+      --dark-glass-border: rgba(148, 163, 184, 0.24);
+      --dark-card-bg: rgba(30, 41, 59, 0.72);
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background-color: #131a27;
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      color: #f1f5f9;
+      user-select: none;
+    }
+
+    #canvas-container {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      z-index: 1;
+      touch-action: none;
+    }
+
+    #canvas-container canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+      outline: none;
+    }
+
+    /* Dark Glassmorphism Panels */
+    .dark-glass {
+      background: var(--dark-glass-bg);
+      backdrop-filter: blur(18px);
+      -webkit-backdrop-filter: blur(18px);
+      border: 1px solid var(--dark-glass-border);
+      box-shadow: 0 22px 48px -10px rgba(2, 6, 23, 0.68), 0 4px 16px rgba(2, 6, 23, 0.4), inset 0 1px 0 rgba(255, 255, 255, 0.12);
+    }
+
+    .dark-pill {
+      background: rgba(15, 23, 42, 0.86);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      border: 1px solid rgba(148, 163, 184, 0.26);
+      box-shadow: 0 10px 28px rgba(2, 6, 23, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.12);
+    }
+
+    .studio-scroll::-webkit-scrollbar {
+      width: 5px;
+      height: 5px;
+    }
+    .studio-scroll::-webkit-scrollbar-track {
+      background: transparent;
+    }
+    .studio-scroll::-webkit-scrollbar-thumb {
+      background: rgba(148, 163, 184, 0.28);
+      border-radius: 999px;
+    }
+    .studio-scroll::-webkit-scrollbar-thumb:hover {
+      background: rgba(148, 163, 184, 0.50);
+    }
+
+    /* Custom Range Sliders */
+    input[type="range"].studio-slider {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 100%;
+      height: 6px;
+      border-radius: 999px;
+      background: rgba(148, 163, 184, 0.28);
+      outline: none;
+      cursor: pointer;
+    }
+    input[type="range"].studio-slider::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 18px;
+      height: 18px;
+      border-radius: 50%;
+      background: linear-gradient(135deg, #38bdf8, #2563eb);
+      border: 2.5px solid #f8fafc;
+      box-shadow: 0 0 12px rgba(56, 189, 248, 0.65);
+      cursor: pointer;
+      transition: transform 0.15s ease;
+    }
+    input[type="range"].studio-slider::-webkit-slider-thumb:hover {
+      transform: scale(1.15);
+    }
+    input[type="range"].studio-slider::-moz-range-thumb {
+      width: 18px;
+      height: 18px;
+      border-radius: 50%;
+      background: linear-gradient(135deg, #38bdf8, #2563eb);
+      border: 2.5px solid #f8fafc;
+      box-shadow: 0 0 12px rgba(56, 189, 248, 0.65);
+      cursor: pointer;
+    }
+
+    input[type="range"].amber-slider::-webkit-slider-thumb {
+      background: linear-gradient(135deg, #fbbf24, #d97706);
+      box-shadow: 0 0 12px rgba(251, 191, 36, 0.65);
+    }
+    input[type="range"].amber-slider::-moz-range-thumb {
+      background: linear-gradient(135deg, #fbbf24, #d97706);
+      box-shadow: 0 0 12px rgba(251, 191, 36, 0.65);
+    }
+
+    /* Overlay Label Pin 3D */
+    #annotations-layer {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 10;
+      overflow: hidden;
+    }
+
+    .annotation-pin {
+      position: absolute;
+      transform: translate(-50%, -100%);
+      pointer-events: auto;
+      cursor: pointer;
+      transition: opacity 0.2s ease, transform 0.15s ease;
+    }
+
+    .annotation-badge {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      padding: 4.5px 10px;
+      border-radius: 999px;
+      background: rgba(15, 23, 42, 0.90);
+      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
+      border: 1.5px solid rgba(148, 163, 184, 0.36);
+      color: #f8fafc;
+      font-size: 11px;
+      font-weight: 700;
+      white-space: nowrap;
+      box-shadow: 0 8px 20px rgba(2, 6, 23, 0.55);
+      transition: all 0.18s ease;
+    }
+
+    .annotation-pin:hover .annotation-badge {
+      border-color: #38bdf8;
+      background: rgba(30, 41, 59, 0.98);
+      transform: translateY(-2px);
+    }
+
+    .annotation-badge.active {
+      border-color: #38bdf8;
+      background: rgba(14, 116, 144, 0.45);
+      box-shadow: 0 0 0 3px rgba(56, 189, 248, 0.28), 0 8px 22px rgba(2, 6, 23, 0.65);
+    }
+
+    .annotation-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      flex-shrink: 0;
+    }
+
+    #camera-flash {
+      position: fixed;
+      inset: 0;
+      background: #ffffff;
+      opacity: 0;
+      pointer-events: none;
+      z-index: 60;
+      transition: opacity 0.45s cubic-bezier(0.16, 1, 0.3, 1);
+    }
+
+    .btn-studio {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 0.36rem;
+      border-radius: 0.75rem;
+      font-weight: 600;
+      transition: all 0.16s ease;
+      cursor: pointer;
+    }
+    .btn-studio:active {
+      transform: scale(0.97);
+    }
+
+    #control-drawer {
+      transition: transform 0.32s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.25s ease;
+    }
+    #control-drawer.collapsed {
+      transform: translateX(calc(100% + 24px));
+      opacity: 0;
+      pointer-events: none;
+    }
+
+    @media (max-width: 767px) {
+      #control-drawer.collapsed {
+        transform: translateY(calc(100% + 24px));
+      }
+      .annotation-badge {
+        font-size: 9.5px;
+        padding: 3.5px 8px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <!-- Overlay Kontrol AR (DOM Overlay WebXR) -->
+  <div id="ar-overlay" style="display:none;position:fixed;inset:0;pointer-events:none;font-family:Inter,sans-serif;color:#f1f5f9">
+    <div id="ar-hint" class="dark-pill" style="position:absolute;top:14px;left:50%;transform:translateX(-50%);padding:8px 16px;border-radius:999px;font-size:12px;font-weight:700;pointer-events:none;text-align:center;max-width:90vw">
+      Arahkan kamera ke lantai/meja, lalu ketuk cincin biru
+    </div>
+    <div id="ar-controls" style="position:absolute;left:0;right:0;bottom:max(16px,env(safe-area-inset-bottom));display:flex;flex-wrap:wrap;gap:8px;justify-content:center;padding:0 12px;pointer-events:auto">
+      <button id="ar-smaller" class="btn-studio dark-pill" style="padding:12px 16px;font-size:13px">− Kecil</button>
+      <button id="ar-bigger" class="btn-studio dark-pill" style="padding:12px 16px;font-size:13px">+ Besar</button>
+      <button id="ar-rotate" class="btn-studio dark-pill" style="padding:12px 16px;font-size:13px">⟳ Putar</button>
+      <button id="ar-split" class="btn-studio dark-pill" style="padding:12px 16px;font-size:13px;color:#7dd3fc">Belah / Utuh</button>
+      <button id="ar-move" class="btn-studio dark-pill" style="padding:12px 16px;font-size:13px;color:#fcd34d">Pindahkan</button>
+      <button id="ar-exit" class="btn-studio dark-pill" style="padding:12px 16px;font-size:13px;color:#fda4af">Keluar AR</button>
+    </div>
+  </div>
+
+  <!-- Dialog Marker -->
+  <div id="mk-modal" style="display:none;position:fixed;inset:0;z-index:60;background:rgba(2,6,23,.82);align-items:center;justify-content:center;padding:16px">
+    <div class="dark-glass" style="max-width:440px;width:100%;border-radius:20px;padding:18px;text-align:center;max-height:96vh;overflow:auto">
+      <h3 style="font-weight:800;font-size:15px;margin:0 0 4px">AR Marker — TRIAC BT136</h3>
+      <p style="font-size:12px;color:#cbd5e1;margin:0 0 10px;line-height:1.5">Cetak marker ini (file PDF terlampir, kotak hitam 12×12 cm) atau tampilkan di layar perangkat lain, lalu arahkan kamera ke marker.</p>
+      <img id="mk-img" alt="Marker Hiro" style="width:min(70vw,300px);height:auto;border-radius:8px;background:#fff;margin:0 auto 12px;display:block" />
+      <div style="display:flex;gap:8px;justify-content:center;flex-wrap:wrap">
+        <button id="mk-start" class="btn-studio" style="padding:11px 18px;font-size:13px;background:#d946ef;color:#fff;font-weight:800;border-radius:12px">Mulai Kamera</button>
+        <button id="mk-close" class="btn-studio dark-pill" style="padding:11px 18px;font-size:13px">Tutup</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Overlay AR Marker -->
+  <div id="mk-overlay" style="display:none;position:fixed;inset:0;z-index:40;pointer-events:none;font-family:Inter,sans-serif;color:#f1f5f9">
+    <div id="mk-hint" class="dark-pill" style="position:absolute;top:14px;left:50%;transform:translateX(-50%);padding:8px 16px;border-radius:999px;font-size:12px;font-weight:700;text-align:center;max-width:90vw">Memulai kamera…</div>
+    <div style="position:absolute;left:0;right:0;bottom:max(16px,env(safe-area-inset-bottom));display:flex;flex-wrap:wrap;gap:8px;justify-content:center;padding:0 12px;pointer-events:auto">
+      <button id="mk-smaller" class="btn-studio dark-pill" style="padding:12px 16px;font-size:13px">− Kecil</button>
+      <button id="mk-bigger" class="btn-studio dark-pill" style="padding:12px 16px;font-size:13px">+ Besar</button>
+      <button id="mk-rotate" class="btn-studio dark-pill" style="padding:12px 16px;font-size:13px">⟳ Putar</button>
+      <button id="mk-split" class="btn-studio dark-pill" style="padding:12px 16px;font-size:13px;color:#7dd3fc">Belah / Utuh</button>
+      <button id="mk-exit" class="btn-studio dark-pill" style="padding:12px 16px;font-size:13px;color:#fda4af">Keluar</button>
+    </div>
+  </div>
+
+  <!-- Kanvas Utama WebGL Three.js -->
+  <div id="canvas-container"></div>
+
+  <!-- Overlay Garis Penunjuk & Label Pin 3D -->
+  <div id="annotations-layer">
+    <svg id="annotation-lines" class="w-full h-full"></svg>
+    <div id="annotation-pins-container"></div>
+  </div>
+
+  <!-- Efek Kilat Screenshot PNG -->
+  <div id="camera-flash"></div>
+
+  <!-- Container Notifikasi Toast -->
+  <div id="toast-container" class="fixed top-20 left-1/2 -translate-x-1/2 z-50 pointer-events-none flex flex-col items-center gap-2"></div>
+
+  <!-- HEADER MODERN GELAP (DARK GLASSMORPHISM) -->
+  <header class="fixed top-3 left-3 right-3 z-30 flex flex-wrap items-center justify-between gap-2 pointer-events-none">
+    <!-- Kiri: Identitas Studio & Badge BT136 TO-220 -->
+    <div class="flex items-center gap-2 pointer-events-auto">
+      <div class="dark-pill rounded-2xl px-3.5 py-2 flex items-center gap-3">
+        <!-- Ikon Kemasan TO-220 -->
+        <div class="w-8 h-8 rounded-xl bg-gradient-to-br from-sky-500 via-blue-600 to-amber-500 flex items-center justify-center shadow-lg shrink-0 text-white">
+          <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M7 2h10v4H7z" />
+            <circle cx="12" cy="4" r="1" fill="currentColor" />
+            <rect x="6" y="6" width="12" height="9" rx="1.5" />
+            <line x1="8.5" y1="15" x2="8.5" y2="22" />
+            <line x1="12" y1="15" x2="12" y2="22" />
+            <line x1="15.5" y1="15" x2="15.5" y2="22" />
+          </svg>
+        </div>
+        <div>
+          <div class="flex items-center gap-2 flex-wrap">
+            <h1 class="text-xs sm:text-sm font-extrabold tracking-tight text-white">TRIAC 3D Studio • BT136 (TO-220)</h1>
+            <span id="header-mode-badge" class="font-mono text-[10px] font-bold px-2 py-0.5 rounded-md bg-sky-500/20 text-sky-300 border border-sky-400/35">
+              ON PENUH (α=0°)
+            </span>
+          </div>
+          <p class="hidden sm:block text-[10px] text-slate-400 font-medium">Saklar Elektronik AC Dua Arah (4A 600V) • Anatomi Internal & Dimmer</p>
+        </div>
+      </div>
+    </div>
+
+    <!-- Kanan: Tombol Preset Cepat & Aksi Studio -->
+    <div class="flex items-center gap-1.5 pointer-events-auto flex-wrap">
+      <!-- Preset Cepat: Utuh 0%, Belah 68%, Pecah 100% -->
+      <div class="hidden lg:flex items-center gap-1 dark-pill rounded-2xl p-1">
+        <button id="hdr-split-0" type="button" class="btn-studio px-2.5 py-1.5 text-[11px] text-slate-300 hover:bg-slate-800 hover:text-white">
+          Utuh 0%
+        </button>
+        <button id="hdr-split-68" type="button" class="btn-studio px-2.5 py-1.5 text-[11px] bg-sky-500/25 text-sky-300 border border-sky-400/40 hover:bg-sky-500/35">
+          Belah 68%
+        </button>
+        <button id="hdr-split-100" type="button" class="btn-studio px-2.5 py-1.5 text-[11px] text-amber-300 hover:bg-amber-500/20">
+          Pecah 100%
+        </button>
+      </div>
+
+      <!-- Tombol Mobile Cepat Belah / Tutup -->
+      <button id="btn-mobile-split" type="button" class="lg:hidden btn-studio dark-pill px-2.5 py-2 text-xs text-sky-300 hover:bg-slate-800" title="Buka / Tutup Selubung TO-220">
+        <span id="btn-mobile-split-label">Belah 68%</span>
+      </button>
+
+      <!-- Toggle Pin 3D -->
+      <button id="btn-toggle-labels" type="button" class="btn-studio dark-pill px-2.5 sm:px-3 py-2 text-xs text-cyan-300 hover:bg-slate-800" title="Tampilkan atau sembunyikan label pin 3D">
+        <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <path d="M20.59 13.41l-7.17 7.17a2 2 0 0 1-2.83 0L2 12V2h10l8.59 8.59a2 2 0 0 1 0 2.82z" />
+          <line x1="7" y1="7" x2="7.01" y2="7" />
+        </svg>
+        <span class="hidden sm:inline" id="btn-labels-text">Pin 3D: ON</span>
+      </button>
+
+      <!-- Tombol Cinematic Tour -->
+      <button id="btn-top-tour" type="button" class="btn-studio dark-pill px-2.5 sm:px-3 py-2 text-xs bg-amber-400/90 hover:bg-amber-400 text-slate-950 border-amber-300 shadow-md" title="Jalankan Tur Kamera Sinematik 4 Babak">
+        <svg class="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="currentColor">
+          <polygon points="5 3 19 12 5 21 5 3" />
+        </svg>
+        <span class="hidden sm:inline" id="btn-top-tour-label">Cinematic Tour</span>
+      </button>
+
+      <!-- Tombol Screenshot PNG -->
+      <button id="btn-screenshot" type="button" class="btn-studio dark-pill px-2.5 sm:px-3 py-2 text-xs text-emerald-300 hover:bg-slate-800" title="Unduh Screenshot PNG Resolusi Tajam">
+        <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z" />
+          <circle cx="12" cy="13" r="4" />
+        </svg>
+        <span class="hidden md:inline">Screenshot PNG</span>
+      </button>
+
+      <!-- Tombol Reset -->
+      <button id="btn-reset" type="button" class="btn-studio dark-pill px-2.5 sm:px-3 py-2 text-xs text-rose-300 hover:bg-slate-800" title="Reset kamera, bukaan TRIAC, simulasi AC, dan objek tambahan">
+        <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8" />
+          <path d="M3 3v5h5" />
+        </svg>
+        <span class="hidden md:inline">Reset</span>
+      </button>
+
+      <!-- Tombol AR (WebXR) -->
+      <button id="btn-ar" type="button" class="btn-studio dark-pill px-2.5 sm:px-3 py-2 text-xs bg-violet-500/90 hover:bg-violet-400 text-white border-violet-300 shadow-md" title="Lihat TRIAC dalam Augmented Reality di meja Anda">
+        <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <path d="M12 2 3 7v10l9 5 9-5V7z" /><path d="M3 7l9 5 9-5M12 12v10" />
+        </svg>
+        <span>AR</span>
+      </button>
+
+      <!-- Tombol AR Marker (kamera + marker Hiro, Android & iOS) -->
+      <button id="btn-ar-marker" type="button" class="btn-studio dark-pill px-2.5 sm:px-3 py-2 text-xs bg-fuchsia-500/90 hover:bg-fuchsia-400 text-white border-fuchsia-300 shadow-md" title="AR berbasis marker (cetak marker Hiro, arahkan kamera)">
+        <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <rect x="3" y="3" width="18" height="18" rx="2" /><rect x="8" y="8" width="8" height="8" />
+        </svg>
+        <span>AR Marker</span>
+      </button>
+
+      <!-- Tombol Toggle Panel -->
+      <button id="btn-toggle-drawer" type="button" class="btn-studio dark-pill px-2.5 sm:px-3 py-2 text-xs text-slate-200 hover:bg-slate-800" title="Buka atau Lipat Panel Kontrol">
+        <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <line x1="4" y1="6" x2="20" y2="6" />
+          <line x1="4" y1="12" x2="20" y2="12" />
+          <line x1="4" y1="18" x2="20" y2="18" />
+        </svg>
+        <span>Panel</span>
+      </button>
+    </div>
+  </header>
+
+  <!-- PANEL KONTROL SAMPING (DARK GLASSMORPHISM DRAWER) -->
+  <aside id="control-drawer" class="fixed right-3 bottom-3 md:bottom-auto md:top-16 w-[calc(100vw-24px)] md:w-[388px] max-h-[58vh] md:max-h-[calc(100vh-84px)] dark-glass rounded-2xl z-30 flex flex-col overflow-hidden">
+    <!-- Navigasi 4 Tab -->
+    <div class="grid grid-cols-4 border-b border-slate-700/80 bg-slate-950/60 p-1 gap-1 shrink-0">
+      <button type="button" data-tab="tab-struktur" class="tab-btn active py-2 px-1.5 rounded-xl text-[11px] font-bold bg-sky-600 text-white shadow-sm transition">
+        Struktur
+      </button>
+      <button type="button" data-tab="tab-simulasi" class="tab-btn py-2 px-1.5 rounded-xl text-[11px] font-semibold text-slate-400 hover:text-white transition">
+        Simulasi AC
+      </button>
+      <button type="button" data-tab="tab-kamera" class="tab-btn py-2 px-1.5 rounded-xl text-[11px] font-semibold text-slate-400 hover:text-white transition">
+        Kamera
+      </button>
+      <button type="button" data-tab="tab-objek" class="tab-btn py-2 px-1.5 rounded-xl text-[11px] font-semibold text-slate-400 hover:text-white transition">
+        + Objek
+      </button>
+    </div>
+
+    <!-- Konten Scrollable -->
+    <div class="p-3.5 overflow-y-auto studio-scroll space-y-3.5 text-xs">
+
+      <!-- TAB 1: PECAH / BUKA TRIAC & INSPEKSI 7 BAGIAN ANATOMI -->
+      <div id="tab-struktur" class="tab-content space-y-3.5">
+        <!-- Kontrol Pecah / Buka TRIAC (0% - 100%) -->
+        <div class="p-3 rounded-xl bg-slate-800/75 border border-slate-700/80 space-y-2.5">
+          <div class="flex items-center justify-between">
+            <span class="font-bold text-slate-100 flex items-center gap-1.5">
+              <span class="w-2.5 h-2.5 rounded-full bg-sky-400"></span>
+              Pecah / Buka TRIAC
+            </span>
+            <span id="split-percent-label" class="font-mono text-xs font-extrabold text-sky-300 bg-sky-500/20 px-2 py-0.5 rounded-md border border-sky-400/40">68%</span>
+          </div>
+
+          <!-- Switch Mode: Belah Melintang (Cutaway) vs Pecah Meledak (Exploded View) -->
+          <div class="grid grid-cols-2 gap-1.5 bg-slate-950/75 p-1 rounded-xl border border-slate-700/80">
+            <button id="mode-cutaway" type="button" class="py-1.5 px-2 rounded-lg text-[11px] font-bold bg-sky-600 text-white shadow-sm transition">
+              Belah Melintang
+            </button>
+            <button id="mode-exploded" type="button" class="py-1.5 px-2 rounded-lg text-[11px] font-semibold text-slate-400 hover:text-white transition">
+              Pecah Meledak
+            </button>
+          </div>
+
+          <input id="slider-split" type="range" min="0" max="100" value="68" step="1" class="studio-slider" />
+
+          <div class="grid grid-cols-3 gap-1.5">
+            <button id="btn-split-0" type="button" class="btn-studio py-2 px-1.5 bg-slate-900 hover:bg-slate-800 text-slate-300 text-[11px] border border-slate-700">
+              Utuh 0%
+            </button>
+            <button id="btn-split-68" type="button" class="btn-studio py-2 px-1.5 bg-sky-500/20 hover:bg-sky-500/30 text-sky-300 text-[11px] border border-sky-400/40">
+              Belah 68%
+            </button>
+            <button id="btn-split-100" type="button" class="btn-studio py-2 px-1.5 bg-gradient-to-r from-sky-500 to-blue-600 text-white font-bold text-[11px] shadow-sm hover:brightness-110">
+              Pecah 100%
+            </button>
+          </div>
+        </div>
+
+        <!-- Daftar Inspeksi Anatomi (7 Bagian Utama TRIAC BT136) -->
+        <div class="p-3 rounded-xl bg-slate-800/75 border border-slate-700/80 space-y-2">
+          <div class="flex items-center justify-between">
+            <span class="text-[11px] font-bold text-slate-100">Inspeksi Anatomi TRIAC (7 Bagian):</span>
+            <span class="text-[10px] text-slate-400 font-medium">Klik untuk fokus</span>
+          </div>
+          <div id="anatomy-parts-list" class="grid grid-cols-1 gap-1.5"></div>
+        </div>
+
+        <!-- Diagram Pinout TO-220 & Simbol Skematik TRIAC SVG Interaktif -->
+        <div class="p-3 rounded-xl bg-slate-800/75 border border-slate-700/80 space-y-2">
+          <div class="flex items-center justify-between">
+            <span class="text-[11px] font-bold text-slate-100">Pinout TO-220 & Simbol TRIAC:</span>
+            <span id="pinout-live-badge" class="font-mono text-[10px] font-bold px-2 py-0.5 rounded bg-slate-900 text-sky-300 border border-slate-700">Tab = MT2</span>
+          </div>
+
+          <div class="bg-slate-950/80 rounded-xl p-2 border border-slate-700/80">
+            <svg id="triac-schematic-svg" viewBox="0 0 340 128" class="w-full h-auto select-none">
+              <!-- Kiri: Pinout TO-220 -->
+              <text x="76" y="14" text-anchor="middle" fill="#94a3b8" font-size="10" font-weight="700" font-family="Inter, sans-serif">PINOUT TO-220</text>
+              <!-- Tab -->
+              <rect x="44" y="22" width="64" height="14" rx="2" fill="#cbd5e1" />
+              <circle cx="76" cy="29" r="3.5" fill="#0f172a" />
+              <!-- Body -->
+              <rect x="42" y="36" width="68" height="36" rx="3" fill="#1e293b" stroke="#64748b" stroke-width="1.5" />
+              <text x="76" y="53" text-anchor="middle" fill="#f8fafc" font-size="10.5" font-weight="800" font-family="JetBrains Mono, monospace">BT136</text>
+              <text x="76" y="65" text-anchor="middle" fill="#94a3b8" font-size="8" font-family="JetBrains Mono, monospace">4A 600V</text>
+
+              <!-- Pin 1 (MT1) -->
+              <g class="svg-pin-target cursor-pointer" data-pin="1">
+                <rect x="49" y="72" width="10" height="32" rx="1.5" fill="#38bdf8" />
+                <text x="54" y="115" text-anchor="middle" fill="#38bdf8" font-size="10" font-weight="800" font-family="JetBrains Mono, monospace">1</text>
+                <text x="54" y="125" text-anchor="middle" fill="#e2e8f0" font-size="8.5" font-weight="700" font-family="Inter, sans-serif">MT1</text>
+              </g>
+
+              <!-- Pin 2 (MT2) -->
+              <g class="svg-pin-target cursor-pointer" data-pin="2">
+                <rect x="71" y="72" width="10" height="32" rx="1.5" fill="#fb923c" />
+                <text x="76" y="115" text-anchor="middle" fill="#fb923c" font-size="10" font-weight="800" font-family="JetBrains Mono, monospace">2</text>
+                <text x="76" y="125" text-anchor="middle" fill="#e2e8f0" font-size="8.5" font-weight="700" font-family="Inter, sans-serif">MT2</text>
+              </g>
+
+              <!-- Pin 3 (Gate) -->
+              <g class="svg-pin-target cursor-pointer" data-pin="3">
+                <rect x="93" y="72" width="10" height="32" rx="1.5" fill="#fbbf24" />
+                <text x="98" y="115" text-anchor="middle" fill="#fbbf24" font-size="10" font-weight="800" font-family="JetBrains Mono, monospace">3</text>
+                <text x="98" y="125" text-anchor="middle" fill="#e2e8f0" font-size="8.5" font-weight="700" font-family="Inter, sans-serif">Gate</text>
+              </g>
+
+              <!-- Pemisah Vertikal -->
+              <line x1="158" y1="16" x2="158" y2="118" stroke="#334155" stroke-width="1" stroke-dasharray="3 3" />
+
+              <!-- Kanan: Simbol Skematik TRIAC (2 Thyristor Antiparalel) -->
+              <text x="252" y="14" text-anchor="middle" fill="#94a3b8" font-size="10" font-weight="700" font-family="Inter, sans-serif">SIMBOL TRIAC</text>
+
+              <!-- MT2 Top Lead -->
+              <line x1="252" y1="24" x2="252" y2="44" stroke="#fb923c" stroke-width="2.2" />
+              <line x1="230" y1="44" x2="274" y2="44" stroke="#e2e8f0" stroke-width="2.4" />
+              <text x="284" y="34" fill="#fb923c" font-size="9.5" font-weight="800" font-family="JetBrains Mono, monospace">MT2 (Pin 2)</text>
+
+              <!-- Thyristor Kiri (Menghadap Bawah) -->
+              <polygon points="232,44 252,44 242,78" fill="#38bdf8" fill-opacity="0.32" stroke="#38bdf8" stroke-width="2" />
+              <!-- Thyristor Kanan (Menghadap Atas) -->
+              <polygon points="262,44 252,78 272,78" fill="#fb923c" fill-opacity="0.32" stroke="#fb923c" stroke-width="2" />
+
+              <!-- MT1 Bottom Lead -->
+              <line x1="230" y1="78" x2="274" y2="78" stroke="#e2e8f0" stroke-width="2.4" />
+              <line x1="252" y1="78" x2="252" y2="104" stroke="#38bdf8" stroke-width="2.2" />
+              <text x="252" y="118" text-anchor="middle" fill="#38bdf8" font-size="9.5" font-weight="800" font-family="JetBrains Mono, monospace">MT1 (Pin 1)</text>
+
+              <!-- Gate Lead (Pin 3) -->
+              <polyline points="184,94 222,94 236,78" fill="none" stroke="#fbbf24" stroke-width="2.2" />
+              <circle cx="184" cy="94" r="3" fill="#fbbf24" />
+              <text x="172" y="84" fill="#fbbf24" font-size="9.5" font-weight="800" font-family="Inter, sans-serif">Gate</text>
+              <text x="172" y="106" fill="#cbd5e1" font-size="8.5" font-weight="700" font-family="JetBrains Mono, monospace">(Pin 3)</text>
+            </svg>
+          </div>
+          <p id="pinout-detail-text" class="text-[10.5px] text-slate-300 leading-snug">
+            Klik kaki <strong>1 (MT1)</strong>, <strong>2 (MT2)</strong>, atau <strong>3 (Gate)</strong> pada diagram di atas atau pada model 3D untuk memeriksa jalur internalnya.
+          </p>
+        </div>
+
+        <!-- Ringkasan Fungsi Utama, Kelebihan & Kekurangan TRIAC -->
+        <div class="p-3 rounded-xl bg-slate-800/75 border border-slate-700/80 space-y-2.5">
+          <div class="text-[11px] font-bold text-white border-b border-slate-700 pb-1.5">Karakteristik & Spesifikasi TRIAC BT136</div>
+
+          <div class="space-y-1">
+            <div class="text-[10.5px] font-bold text-sky-400 uppercase tracking-wider">Fungsi Utama</div>
+            <ul class="text-[11px] text-slate-200 space-y-0.5 pl-1">
+              <li class="flex items-center gap-1.5"><span class="text-emerald-400 font-bold">✓</span> Pengendali arus bolak-balik (AC dua arah)</li>
+              <li class="flex items-center gap-1.5"><span class="text-emerald-400 font-bold">✓</span> Saklar daya elektronik cepat tanpa kontak mekanis</li>
+              <li class="flex items-center gap-1.5"><span class="text-emerald-400 font-bold">✓</span> Pengatur kecepatan motor AC & dimmer lampu</li>
+            </ul>
+          </div>
+
+          <div class="grid grid-cols-2 gap-2 pt-1">
+            <div class="p-2 rounded-lg bg-emerald-950/55 border border-emerald-500/35">
+              <div class="text-[10.5px] font-bold text-emerald-300 mb-1">Kelebihan</div>
+              <ul class="text-[10px] text-emerald-100 space-y-0.5 leading-snug">
+                <li>✓ Mengontrol arus AC dua arah</li>
+                <li>✓ Bekerja sangat cepat tanpa aus</li>
+                <li>✓ Ukuran kompak & efisien</li>
+              </ul>
+            </div>
+            <div class="p-2 rounded-lg bg-rose-950/55 border border-rose-500/35">
+              <div class="text-[10.5px] font-bold text-rose-300 mb-1">Kekurangan</div>
+              <ul class="text-[10px] text-rose-100 space-y-0.5 leading-snug">
+                <li>✕ Menghasilkan panas (butuh heatsink)</li>
+                <li>✕ Sensitif lonjakan tegangan (dV/dt)</li>
+                <li>✕ Butuh sirkuit pemicu tepat</li>
+              </ul>
+            </div>
+          </div>
+        </div>
+
+        <!-- Kartu Cinematic Tour 4 Babak -->
+        <div class="p-3 rounded-xl bg-slate-800/75 border border-slate-700/80 space-y-2">
+          <div class="flex items-center justify-between">
+            <span class="font-bold text-white flex items-center gap-1.5">
+              <span class="w-2.5 h-2.5 rounded-full bg-amber-400"></span>
+              Cinematic Tour (4 Babak)
+            </span>
+            <span id="tour-status-badge" class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-slate-900 text-slate-300 border border-slate-700">Siap</span>
+          </div>
+          <p class="text-[11px] text-slate-300 leading-relaxed">
+            Tur kamera 4 babak otomatis: kemasan TO-220 & Tab Heatsink, pembukaan penutup epoksi BT136, close-up Chip Silikon 5-lapis P-N-P-N & kawat bonding emas, serta simulasi konduksi AC dua arah.
+          </p>
+          <div class="w-full h-1.5 bg-slate-900 rounded-full overflow-hidden">
+            <div id="tour-progress-bar" class="h-full w-0 bg-gradient-to-r from-sky-400 via-amber-400 to-emerald-400 transition-all duration-150"></div>
+          </div>
+          <div class="grid grid-cols-2 gap-2">
+            <button id="btn-tour-start" type="button" class="btn-studio py-2 px-3 bg-amber-400 hover:bg-amber-300 text-slate-950 font-bold text-xs">
+              <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="currentColor"><polygon points="5 3 19 12 5 21 5 3" /></svg>
+              <span>Mulai Tur</span>
+            </button>
+            <button id="btn-tour-stop" type="button" class="btn-studio py-2 px-3 bg-slate-900 hover:bg-slate-800 text-slate-300 border border-slate-700 text-xs">
+              <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="6" width="12" height="12" rx="2" /></svg>
+              <span>Hentikan Tur</span>
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- TAB 2: SIMULASI SAKLAR AC DUA ARAH, DIMMER & MINI OSILOSKOP -->
+      <div id="tab-simulasi" class="tab-content hidden space-y-3.5">
+        <!-- Pilihan 4 Mode Operasi AC 220V 50Hz -->
+        <div class="p-3 rounded-xl bg-slate-800/75 border border-slate-700/80 space-y-2.5">
+          <div class="flex items-center justify-between">
+            <span class="font-bold text-white">Mode Operasi / Beban AC</span>
+            <span class="font-mono text-[10px] font-bold text-amber-300 bg-amber-500/20 px-2 py-0.5 rounded border border-amber-400/35">220V 50Hz</span>
+          </div>
+
+          <div class="grid grid-cols-1 gap-1.5">
+            <button type="button" data-acpreset="off" class="ac-preset-btn btn-studio py-2 px-3 bg-slate-900 hover:bg-slate-800 text-slate-300 border border-slate-700 text-[11px] justify-between">
+              <span>OFF (Blokir Arus AC)</span>
+              <span class="font-mono text-[10px] text-rose-400">GATE OFF</span>
+            </button>
+            <button type="button" data-acpreset="on100" class="ac-preset-btn btn-studio py-2 px-3 bg-sky-600 text-white border border-sky-400 shadow-sm text-[11px] justify-between">
+              <span>ON Penuh (α = 0° — Saklar AC)</span>
+              <span class="font-mono text-[10px] bg-white/20 px-1.5 py-0.5 rounded">100% DAYA</span>
+            </button>
+            <button type="button" data-acpreset="dim75" class="ac-preset-btn btn-studio py-2 px-3 bg-slate-900 hover:bg-slate-800 text-slate-300 border border-slate-700 text-[11px] justify-between">
+              <span>Dimmer Sedang (α = 75° — Motor/Lampu)</span>
+              <span class="font-mono text-[10px] text-sky-300">~67% DAYA</span>
+            </button>
+            <button type="button" data-acpreset="dim125" class="ac-preset-btn btn-studio py-2 px-3 bg-slate-900 hover:bg-slate-800 text-slate-300 border border-slate-700 text-[11px] justify-between">
+              <span>Dimmer Redup (α = 125° — Daya Rendah)</span>
+              <span class="font-mono text-[10px] text-amber-300">~16% DAYA</span>
+            </button>
+          </div>
+
+          <!-- Slider Sudut Penyalaan Gate (α): 0° - 165° -->
+          <div class="pt-1.5 border-t border-slate-700/80 space-y-2">
+            <div class="flex items-center justify-between">
+              <span class="text-[11px] font-bold text-amber-300">Sudut Penyalaan Gate (α):</span>
+              <span id="firing-angle-label" class="font-mono text-xs font-extrabold text-amber-300 bg-amber-500/20 px-2 py-0.5 rounded border border-amber-400/40">0°</span>
+            </div>
+            <input id="slider-alpha" type="range" min="0" max="165" value="0" step="1" class="studio-slider amber-slider" />
+
+            <!-- Telemetri Daya Beban (%) & Tegangan RMS Efektif -->
+            <div class="grid grid-cols-2 gap-2 pt-0.5 font-mono">
+              <div class="p-2 rounded-lg bg-slate-950/80 border border-slate-700">
+                <div class="text-[9.5px] text-slate-400">DAYA BEBAN (%)</div>
+                <div id="telemetry-power" class="text-sm font-extrabold text-emerald-400">100.0 %</div>
+              </div>
+              <div class="p-2 rounded-lg bg-slate-950/80 border border-slate-700">
+                <div class="text-[9.5px] text-slate-400">TEGANGAN RMS EFEKTIF</div>
+                <div id="telemetry-vrms" class="text-sm font-extrabold text-sky-300">220.0 Vrms</div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Mini Osiloskop Real-Time (Canvas 2D) -->
+        <div class="p-3 rounded-xl bg-slate-950/90 border border-slate-700/90 shadow-lg space-y-2">
+          <div class="flex items-center justify-between">
+            <span class="text-[11px] font-bold text-white flex items-center gap-1.5">
+              <span class="w-2 h-2 rounded-full bg-sky-400 animate-pulse"></span>
+              Mini Osiloskop Real-Time (AC 50Hz)
+            </span>
+            <span id="ac-cycle-badge" class="font-mono text-[10px] font-bold px-2 py-0.5 rounded bg-sky-500/20 text-sky-300 border border-sky-400/35">
+              MT2 → MT1 (+AC)
+            </span>
+          </div>
+
+          <div class="relative w-full h-36 rounded-xl overflow-hidden border border-slate-800 bg-slate-950">
+            <canvas id="oscilloscope-canvas" class="w-full h-full block"></canvas>
+          </div>
+
+          <!-- Legenda Aliran Arus Bolak-Balik 3D -->
+          <div class="grid grid-cols-3 gap-1.5 text-[10px] font-medium">
+            <div class="p-1.5 rounded-lg bg-sky-950/60 border border-sky-500/30 text-sky-200 flex items-center gap-1.5">
+              <span class="w-2 h-2 rounded-full bg-sky-400 shrink-0"></span>
+              <span class="truncate">+AC: MT2→MT1</span>
+            </div>
+            <div class="p-1.5 rounded-lg bg-amber-950/60 border border-amber-500/30 text-amber-200 flex items-center gap-1.5">
+              <span class="w-2 h-2 rounded-full bg-amber-400 shrink-0"></span>
+              <span class="truncate">−AC: MT1→MT2</span>
+            </div>
+            <div class="p-1.5 rounded-lg bg-yellow-950/60 border border-yellow-400/30 text-yellow-200 flex items-center gap-1.5">
+              <span class="w-2 h-2 rounded-full bg-yellow-300 shrink-0"></span>
+              <span class="truncate">Pulsa Gate</span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- TAB 3: KONTROL KAMERA & PRESET SUDUT PANDANG -->
+      <div id="tab-kamera" class="tab-content hidden space-y-3.5">
+        <div class="p-3 rounded-xl bg-slate-800/75 border border-slate-700/80 space-y-2">
+          <div class="font-bold text-white text-xs">Preset Sudut Pandang Kamera</div>
+          <div class="grid grid-cols-1 gap-1.5">
+            <button id="preset-iso" type="button" class="btn-studio py-2 px-3 bg-slate-900 hover:bg-sky-950/60 hover:border-sky-500/50 text-slate-200 border border-slate-700 text-xs justify-between">
+              <span>Isometrik</span>
+              <span class="text-[10px] text-slate-400 font-mono">ISO 3D</span>
+            </button>
+            <button id="preset-front" type="button" class="btn-studio py-2 px-3 bg-slate-900 hover:bg-sky-950/60 hover:border-sky-500/50 text-slate-200 border border-slate-700 text-xs justify-between">
+              <span>Depan</span>
+              <span class="text-[10px] text-slate-400 font-mono">FRONT TO-220</span>
+            </button>
+            <button id="preset-closeup" type="button" class="btn-studio py-2 px-3 bg-sky-500/20 hover:bg-sky-500/30 text-sky-300 border border-sky-400/40 text-xs justify-between">
+              <span>Close-Up Die</span>
+              <span class="text-[10px] text-sky-300 font-mono">MACRO SILICON DIE</span>
+            </button>
+            <button id="preset-side" type="button" class="btn-studio py-2 px-3 bg-slate-900 hover:bg-sky-950/60 hover:border-sky-500/50 text-slate-200 border border-slate-700 text-xs justify-between">
+              <span>Samping</span>
+              <span class="text-[10px] text-slate-400 font-mono">SIDE PROFILE</span>
+            </button>
+            <button id="preset-top" type="button" class="btn-studio py-2 px-3 bg-slate-900 hover:bg-sky-950/60 hover:border-sky-500/50 text-slate-200 border border-slate-700 text-xs justify-between">
+              <span>Atas</span>
+              <span class="text-[10px] text-slate-400 font-mono">TOP HEATSINK TAB</span>
+            </button>
+          </div>
+        </div>
+
+        <div class="p-3 rounded-xl bg-slate-800/75 border border-slate-700/80 space-y-2.5">
+          <div class="flex items-center justify-between">
+            <span class="font-bold text-white text-xs">Kontrol Orbit & Auto-Rotasi</span>
+            <button id="btn-autorotate" type="button" class="btn-studio px-2.5 py-1 text-[11px] bg-slate-900 hover:bg-slate-800 text-slate-300 border border-slate-700">
+              Auto-Rotasi: OFF
+            </button>
+          </div>
+          <div class="grid grid-cols-3 gap-1.5">
+            <div></div>
+            <button id="cam-up" type="button" class="btn-studio py-2 bg-slate-900 hover:bg-slate-800 text-slate-200 border border-slate-700 text-xs">↑ Atas</button>
+            <div></div>
+            <button id="cam-left" type="button" class="btn-studio py-2 bg-slate-900 hover:bg-slate-800 text-slate-200 border border-slate-700 text-xs">← Kiri</button>
+            <button id="cam-center" type="button" class="btn-studio py-2 bg-sky-500/20 hover:bg-sky-500/30 text-sky-300 border border-sky-400/40 text-[11px]">Fokus</button>
+            <button id="cam-right" type="button" class="btn-studio py-2 bg-slate-900 hover:bg-slate-800 text-slate-200 border border-slate-700 text-xs">Kanan →</button>
+            <div></div>
+            <button id="cam-down" type="button" class="btn-studio py-2 bg-slate-900 hover:bg-slate-800 text-slate-200 border border-slate-700 text-xs">↓ Bawah</button>
+            <div></div>
+          </div>
+          <div class="grid grid-cols-2 gap-2">
+            <button id="cam-zoom-in" type="button" class="btn-studio py-2 bg-slate-900 hover:bg-slate-800 text-sky-300 border border-slate-700 text-xs">+ Zoom In</button>
+            <button id="cam-zoom-out" type="button" class="btn-studio py-2 bg-slate-900 hover:bg-slate-800 text-sky-300 border border-slate-700 text-xs">− Zoom Out</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- TAB 4: TAMBAH OBJEK RANGKAIAN DIMMER AC (+ OBJEK) -->
+      <div id="tab-objek" class="tab-content hidden space-y-3.5">
+        <div class="p-3 rounded-xl bg-slate-800/75 border border-slate-700/80 space-y-2.5">
+          <div class="flex items-center justify-between">
+            <span class="font-bold text-white text-xs">Komponen Rangkaian Dimmer AC</span>
+            <span id="extra-count-badge" class="font-mono text-[10px] font-bold px-2 py-0.5 rounded-full bg-slate-900 text-sky-300 border border-slate-700">0 Objek</span>
+          </div>
+
+          <div class="grid grid-cols-1 gap-1.5">
+            <button type="button" data-spawn="triac" class="spawn-btn btn-studio py-2 px-3 bg-slate-900 hover:bg-slate-800 text-slate-100 border border-slate-700 text-[11px] justify-between">
+              <span>+ TRIAC BT136</span>
+              <span class="font-mono text-[10px] text-slate-400">TO-220 4A/600V</span>
+            </button>
+            <button type="button" data-spawn="diac" class="spawn-btn btn-studio py-2 px-3 bg-sky-950/55 hover:bg-sky-900/60 text-sky-200 border border-sky-500/35 text-[11px] justify-between">
+              <span>+ DIAC DB3 (Pemicu)</span>
+              <span class="font-mono text-[10px] text-sky-300">DO-35 32V</span>
+            </button>
+            <button type="button" data-spawn="moc3021" class="spawn-btn btn-studio py-2 px-3 bg-indigo-950/55 hover:bg-indigo-900/60 text-indigo-200 border border-indigo-500/35 text-[11px] justify-between">
+              <span>+ Optocoupler MOC3021</span>
+              <span class="font-mono text-[10px] text-indigo-300">DIP-6 ISOLATOR</span>
+            </button>
+            <button type="button" data-spawn="resistor100" class="spawn-btn btn-studio py-2 px-3 bg-amber-950/55 hover:bg-amber-900/60 text-amber-200 border border-amber-500/35 text-[11px] justify-between">
+              <span>+ Resistor Gate 100Ω</span>
+              <span class="font-mono text-[10px] text-amber-300">100Ω ½W</span>
+            </button>
+            <button type="button" data-spawn="snubber" class="spawn-btn btn-studio py-2 px-3 bg-emerald-950/55 hover:bg-emerald-900/60 text-emerald-200 border border-emerald-500/35 text-[11px] justify-between">
+              <span>+ Kapasitor Snubber</span>
+              <span class="font-mono text-[10px] text-emerald-300">100nF 400V X2</span>
+            </button>
+          </div>
+
+          <button id="btn-clear-objects" type="button" class="btn-studio w-full py-2 mt-1 bg-rose-950/60 hover:bg-rose-900/70 text-rose-300 border border-rose-500/35 text-[11px]">
+            Bersihkan Objek Tambahan
+          </button>
+        </div>
+      </div>
+
+    </div>
+  </aside>
+
+  <!-- KARTU PENJELASAN KOMPONEN ANATOMI (KIRI BAWAH) -->
+  <div id="part-info-card" class="fixed bottom-3 left-3 z-30 w-[calc(100vw-24px)] sm:w-[410px] dark-glass rounded-2xl p-3.5 hidden transition-all duration-200">
+    <div class="flex items-start justify-between gap-2">
+      <div class="flex items-center gap-2">
+        <span id="part-info-dot" class="w-3 h-3 rounded-full bg-sky-400 shrink-0"></span>
+        <h3 id="part-info-title" class="text-xs sm:text-sm font-extrabold text-white">Judul Komponen</h3>
+      </div>
+      <button id="btn-close-part-info" type="button" class="text-slate-400 hover:text-white p-1 rounded-lg hover:bg-slate-800 transition" title="Tutup Info">
+        <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+          <line x1="18" y1="6" x2="6" y2="18" />
+          <line x1="6" y1="6" x2="18" y2="18" />
+        </svg>
+      </button>
+    </div>
+    <p id="part-info-desc" class="mt-1.5 text-[11.5px] text-slate-300 leading-relaxed"></p>
+    <div class="mt-2 pt-2 border-t border-slate-700/80 flex items-center justify-between gap-2 text-[10.5px] text-slate-400 font-medium">
+      <span id="part-info-material" class="truncate">Material</span>
+      <button id="btn-part-toggle-split" type="button" class="text-sky-400 hover:underline font-bold shrink-0">Buka / Tutup Belahan</button>
+    </div>
+  </div>
+
+  <!-- SUBTITLE SINEMATIK CINEMATIC TOUR -->
+  <div id="tour-subtitle-box" class="fixed bottom-4 left-1/2 -translate-x-1/2 z-30 w-[calc(100vw-24px)] max-w-xl dark-glass rounded-2xl px-4 py-3.5 hidden">
+    <div class="flex items-center justify-between gap-2 mb-1">
+      <div class="flex items-center gap-2">
+        <span id="tour-stage-tag" class="px-2 py-0.5 rounded-md bg-sky-500 text-slate-950 font-mono text-[10px] font-extrabold">
+          BABAK 1/4
+        </span>
+        <span id="tour-stage-title" class="text-xs font-extrabold text-white">Judul Babak</span>
+      </div>
+      <button id="btn-banner-stop-tour" type="button" class="px-2.5 py-1 rounded-lg text-[10.5px] font-bold bg-rose-500/20 hover:bg-rose-500/35 text-rose-300 border border-rose-500/40 transition cursor-pointer">
+        Hentikan Tur
+      </button>
+    </div>
+    <p id="tour-subtitle-text" class="text-xs sm:text-[13px] text-slate-200 leading-relaxed font-medium"></p>
+  </div>
+
+  <!-- SCRIPT UTAMA THREE.JS (ES MODULES) -->
+  <script type="module">
+    import * as THREE from 'three';
+    import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+    import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+
+    // =========================================================================
+    // 1. DATA 7 BAGIAN ANATOMI & PINOUT TRIAC BT136 (TO-220)
+    // =========================================================================
+    const TRIAC_PARTS = {
+      heatsink_tab: {
+        shortLabel: 'Tab Logam Heatsink',
+        title: 'Tab Logam Heatsink (Terhubung ke MT2)',
+        dotColor: '#cbd5e1',
+        material: 'Material: Paduan Tembaga Berlapis Nikel-Perak Sikat',
+        desc: 'Pelat logam tebal di bagian atas kemasan TO-220 dengan lubang baut ber-chamfer dan lekukan pengunci samping. Berfungsi membuang panas daya menuju heatsink eksternal dan terhubung langsung secara elektris dengan Pin 2 (MT2).',
+        camPos: new THREE.Vector3(3.2, 7.6, 5.4),
+        camTarget: new THREE.Vector3(0, 5.8, 0)
+      },
+      casing_to220: {
+        shortLabel: 'Selubung Plastik TO-220',
+        title: 'Selubung Plastik Epoksi TO-220 (BT136 © 2026)',
+        dotColor: '#475569',
+        material: 'Material: Molding Resin Epoksi Hitam Satin (UL94 V-0)',
+        desc: 'Bodi pelindung resin epoksi hitam dengan sisi bertingkat (stepped sides) khas TO-220 dan cetakan laser putih BT136 © 2026. Melindungi chip silikon serta sambungan kawat dari kelembapan, kontaminasi, dan tekanan mekanis.',
+        camPos: new THREE.Vector3(4.5, 4.8, 6.8),
+        camTarget: new THREE.Vector3(0, 3.6, 0)
+      },
+      copper_substrate: {
+        shortLabel: 'Substrat Tembaga',
+        title: 'Substrat Tembaga (Heatsink Belakang & Basis MT2)',
+        dotColor: '#cf7f48',
+        material: 'Material: Tembaga Murni Konduktivitas Termal Tinggi (#CF7F48)',
+        desc: 'Pelat dasar tembaga hangat di dalam rongga tempat Chip Silikon TRIAC disolder (die-attach). Menyatu langsung dengan Tab Logam Heatsink di atas dan Pin 2 (MT2) di bawah untuk menyalurkan arus utama sekaligus panas.',
+        camPos: new THREE.Vector3(1.8, 4.6, 3.6),
+        camTarget: new THREE.Vector3(0, 3.85, 0)
+      },
+      silicon_die: {
+        shortLabel: 'Chip Silikon Die',
+        title: 'Chip Silikon (Die TRIAC 5-Lapis P-N-P-N)',
+        dotColor: '#8b5cf6',
+        material: 'Struktur: 5-Lapis Antiparalel P-N-P-N + Pasivasi Oksida',
+        desc: 'Keping semikonduktor silikon persegi dengan bingkai pasivasi oksida ungu-kebiruan metalik dan struktur 5-lapis bolak-balik (dua SCR antiparalel terintegrasi). Memiliki kontak atas untuk MT1 dan kontak sudut kanan bawah untuk Gate.',
+        camPos: new THREE.Vector3(0.45, 4.25, 2.35),
+        camTarget: new THREE.Vector3(0.0, 3.92, 0.0)
+      },
+      copper_leadframe: {
+        shortLabel: 'Leadframe Tembaga',
+        title: 'Leadframe Tembaga (Pulau Kontak MT1 & Gate)',
+        dotColor: '#eab308',
+        material: 'Material: Rangka Tembaga-Emas Terisolasi Dielektrik',
+        desc: 'Dua pulau konduktor tembaga-emas internal yang terpisah dari substrat MT2 oleh celah dielektrik epoksi: sisi kiri terhubung ke Pin 1 (MT1) dan sisi kanan terhubung ke Pin 3 (Gate), masing-masing memiliki landasan bonding bundar.',
+        camPos: new THREE.Vector3(0.0, 3.35, 3.45),
+        camTarget: new THREE.Vector3(0.0, 2.95, 0.0)
+      },
+      bonding_wires: {
+        shortLabel: 'Kawat Bonding',
+        title: 'Kawat Penghubung Emas 24K (Bonding Wires)',
+        dotColor: '#fde047',
+        material: 'Material: Kawat Emas Murni 99.99% (Ball-Bonding)',
+        desc: 'Dua kawat emas melengkung dengan sambungan ball-bond: kawat utama berdiameter tebal menghubungkan landasan Leadframe MT1 (Pin 1) ke kontak tengah Chip Silikon, sedangkan kawat pemicu halus menghubungkan Leadframe Gate (Pin 3) ke pad Gate chip.',
+        camPos: new THREE.Vector3(0.55, 3.75, 2.55),
+        camTarget: new THREE.Vector3(0.12, 3.55, 0.0)
+      },
+      terminals: {
+        shortLabel: 'Terminal MT1/MT2/Gate',
+        title: '3 Kaki Terminal Logam: Pin 1 (MT1), Pin 2 (MT2), Pin 3 (Gate)',
+        dotColor: '#38bdf8',
+        material: 'Konfigurasi TO-220: Kiri MT1 • Tengah MT2 • Kanan Gate',
+        desc: 'Tiga kaki terminal berbahan tembaga berlapis timah-perak mengilap dengan bahu lebar yang meruncing: Pin 1 (MT1) dan Pin 2 (MT2) membawa arus beban AC bolak-balik hingga 4A RMS, sedangkan Pin 3 (Gate) menerima arus pemicu.',
+        camPos: new THREE.Vector3(0.0, 2.0, 5.8),
+        camTarget: new THREE.Vector3(0.0, 1.25, 0.0)
+      }
+    };
+
+    const PIN_INFO_MAP = {
+      1: {
+        part: 'terminals',
+        text: 'Pin 1 — MT1 (Main Terminal 1): Terminal utama sisi kiri yang terhubung melalui Leadframe kiri dan kawat emas tebal ke permukaan atas Chip Silikon.'
+      },
+      2: {
+        part: 'copper_substrate',
+        text: 'Pin 2 — MT2 (Main Terminal 2): Terminal utama tengah yang menyatu langsung dengan Substrat Tembaga belakang dan Tab Logam Heatsink TO-220.'
+      },
+      3: {
+        part: 'bonding_wires',
+        text: 'Pin 3 — Gate / G (Gerbang Pemicu): Terminal kanan yang terhubung melalui Leadframe kanan dan kawat emas halus ke sudut Gate Chip Silikon untuk memicu konduksi.'
+      }
+    };
+
+    const state = {
+      splitMode: 'cutaway',        // 'cutaway' | 'exploded'
+      splitTarget: 0.68,           // Target bukaan 68% setelah animasi startup 1.3 detik
+      splitCurrent: 0.0,           // Mulai dari 0% lalu membuka mulus selama 1.3 detik
+      startupAnimActive: true,
+      startupElapsed: 0,
+      startupDuration: 1.3,
+      acPreset: 'on100',           // 'off' | 'on100' | 'dim75' | 'dim125'
+      acEnabled: true,
+      firingAngleDeg: 0,           // Sudut penyalaan Gate (alpha): 0° - 165°
+      acPhase: 0,                  // Fase siklus AC 0 .. 2*PI
+      gatePulseFlash: 0,           // Intensitas kilatan pulsa Gate
+      labelsVisible: true,
+      autoRotate: false,
+      selectedPart: null,
+      selectedPin: null,
+      tourState: 'idle',           // 'idle' | 'playing'
+      tourTime: 0,
+      tourDuration: 24.0,
+      cameraAnim: null,
+      extraObjects: [],
+      extraCounter: 0
+    };
+
+    // =========================================================================
+    // 2. INISIALISASI SCENE, RENDERER, STUDIO ENVIRONMENT & PENCAHAYAAN
+    // =========================================================================
+    const container = document.getElementById('canvas-container');
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color('#131a27');
+    scene.fog = new THREE.FogExp2('#131a27', 0.014);
+
+    const camera = new THREE.PerspectiveCamera(38, window.innerWidth / window.innerHeight, 0.1, 120);
+    const INITIAL_CAM_POS = new THREE.Vector3(3.8, 5.1, 7.6);
+    const INITIAL_CAM_TARGET = new THREE.Vector3(0.0, 3.65, 0.0);
+    camera.position.copy(INITIAL_CAM_POS);
+
+    const renderer = new THREE.WebGLRenderer({
+      antialias: true,
+      alpha: true,
+      preserveDrawingBuffer: true, // Wajib untuk Screenshot PNG resolusi tajam
+      powerPreference: 'high-performance'
+    });
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 1.12;
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    renderer.outputColorSpace = THREE.SRGBColorSpace;
+    renderer.xr.enabled = true;
+    container.appendChild(renderer.domElement);
+
+    // Refleksi Studio via PMREM + RoomEnvironment
+    const pmremGenerator = new THREE.PMREMGenerator(renderer);
+    const roomEnv = new RoomEnvironment();
+    const envRT = pmremGenerator.fromScene(roomEnv, 0.04);
+    scene.environment = envRT.texture;
+    scene.environmentIntensity = 0.92;
+    roomEnv.dispose();
+
+    // OrbitControls
+    const controls = new OrbitControls(camera, renderer.domElement);
+    controls.target.copy(INITIAL_CAM_TARGET);
+    controls.enableDamping = true;
+    controls.dampingFactor = 0.065;
+    controls.minDistance = 2.2;
+    controls.maxDistance = 26.0;
+    controls.maxPolarAngle = Math.PI * 0.49;
+    controls.update();
+
+    controls.addEventListener('start', () => {
+      state.cameraAnim = null;
+      if (state.tourState === 'playing') {
+        stopCinematicTour(true);
+      }
+    });
+
+    // Pencahayaan Studio + Cavity PointLight Khusus Rongga Dalam
+    const hemiLight = new THREE.HemisphereLight('#e2e8f0', '#1e293b', 0.78);
+    scene.add(hemiLight);
+
+    const keyLight = new THREE.DirectionalLight('#fffdf9', 2.05);
+    keyLight.position.set(6.5, 11.5, 8.5);
+    keyLight.castShadow = true;
+    keyLight.shadow.mapSize.set(2048, 2048);
+    keyLight.shadow.camera.near = 1;
+    keyLight.shadow.camera.far = 36;
+    const shadowBound = 9.5;
+    keyLight.shadow.camera.left = -shadowBound;
+    keyLight.shadow.camera.right = shadowBound;
+    keyLight.shadow.camera.top = shadowBound;
+    keyLight.shadow.camera.bottom = -shadowBound;
+    keyLight.shadow.bias = -0.00035;
+    keyLight.shadow.normalBias = 0.015;
+    scene.add(keyLight);
+
+    const rimLight = new THREE.DirectionalLight('#7dd3fc', 1.25);
+    rimLight.position.set(-7.5, 6.5, -6.5);
+    scene.add(rimLight);
+
+    // PointLight Khusus di depan rongga dalam TRIAC agar tembaga & chip silikon berkilau tajam
+    const cavityLight = new THREE.PointLight('#fff6e5', 2.4, 9.5, 1.3);
+    cavityLight.position.set(0.35, 3.85, 2.25);
+    scene.add(cavityLight);
+
+    // =========================================================================
+    // 3. TEKSTUR PROSEDURAL PBR (MEJA KERJA, LOGAM SIKAT, LASER BT136, DIE)
+    // =========================================================================
+    function createWorkbenchTexture() {
+      const canvas = document.createElement('canvas');
+      canvas.width = 1024;
+      canvas.height = 1024;
+      const ctx = canvas.getContext('2d');
+
+      ctx.fillStyle = '#1b2434';
+      ctx.fillRect(0, 0, 1024, 1024);
+
+      for (let i = 0; i < 14000; i++) {
+        const x = Math.random() * 1024;
+        const y = Math.random() * 1024;
+        ctx.fillStyle = Math.random() > 0.5 ? 'rgba(255,255,255,0.03)' : 'rgba(0,0,0,0.18)';
+        ctx.fillRect(x, y, 2, 2);
+      }
+
+      ctx.strokeStyle = 'rgba(148, 163, 184, 0.11)';
+      ctx.lineWidth = 1;
+      for (let i = 0; i <= 1024; i += 64) {
+        ctx.beginPath(); ctx.moveTo(i, 0); ctx.lineTo(i, 1024); ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(0, i); ctx.lineTo(1024, i); ctx.stroke();
+      }
+      ctx.strokeStyle = 'rgba(56, 189, 248, 0.16)';
+      ctx.lineWidth = 2;
+      for (let i = 0; i <= 1024; i += 256) {
+        ctx.beginPath(); ctx.moveTo(i, 0); ctx.lineTo(i, 1024); ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(0, i); ctx.lineTo(1024, i); ctx.stroke();
+      }
+
+      const tex = new THREE.CanvasTexture(canvas);
+      tex.wrapS = THREE.RepeatWrapping;
+      tex.wrapT = THREE.RepeatWrapping;
+      tex.repeat.set(4, 4);
+      tex.anisotropy = 8;
+      tex.colorSpace = THREE.SRGBColorSpace;
+      return tex;
+    }
+
+    // Tekstur Kilau Logam Sikat (Brushed Silver-Nickel) untuk Tab Heatsink TO-220
+    function createBrushedMetalTexture() {
+      const canvas = document.createElement('canvas');
+      canvas.width = 512;
+      canvas.height = 512;
+      const ctx = canvas.getContext('2d');
+
+      const grad = ctx.createLinearGradient(0, 0, 512, 512);
+      grad.addColorStop(0, '#d5dde6');
+      grad.addColorStop(0.5, '#e8eef5');
+      grad.addColorStop(1, '#cbd4df');
+      ctx.fillStyle = grad;
+      ctx.fillRect(0, 0, 512, 512);
+
+      // Goresan logam sikat horizontal halus
+      for (let y = 0; y < 512; y++) {
+        const alpha = (Math.random() - 0.5) * 0.11;
+        ctx.fillStyle = alpha > 0 ? `rgba(255,255,255,${alpha})` : `rgba(30,41,59,${-alpha})`;
+        ctx.fillRect(0, y, 512, 1);
+      }
+
+      const tex = new THREE.CanvasTexture(canvas);
+      tex.colorSpace = THREE.SRGBColorSpace;
+      tex.anisotropy = 8;
+      return tex;
+    }
+
+    // Tekstur Cetakan Laser Putih Tajam pada Penutup Depan TO-220 ("BT136" & "© 2026")
+    function createFrontLaserMarkingTexture() {
+      const canvas = document.createElement('canvas');
+      canvas.width = 1024;
+      canvas.height = 1024;
+      const ctx = canvas.getContext('2d');
+
+      // Base plastik epoksi hitam satin (#1a1d23)
+      ctx.fillStyle = '#1a1d23';
+      ctx.fillRect(0, 0, 1024, 1024);
+
+      // Tekstur butiran molding epoksi matte
+      for (let i = 0; i < 22000; i++) {
+        const x = Math.random() * 1024;
+        const y = Math.random() * 1024;
+        ctx.fillStyle = Math.random() > 0.5 ? 'rgba(255,255,255,0.032)' : 'rgba(0,0,0,0.22)';
+        ctx.fillRect(x, y, 2, 2);
+      }
+
+      // Cetakan Laser Putih Tajam: "BT136" dan "© 2026"
+      ctx.save();
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillStyle = 'rgba(241, 245, 249, 0.94)';
+      ctx.shadowColor = 'rgba(0, 0, 0, 0.75)';
+      ctx.shadowBlur = 3;
+      ctx.shadowOffsetY = 2;
+
+      ctx.font = '800 176px "JetBrains Mono", "Inter", monospace';
+      ctx.fillText('BT136', 512, 415);
+
+      ctx.font = '600 116px "JetBrains Mono", "Inter", monospace';
+      ctx.fillStyle = 'rgba(226, 232, 240, 0.90)';
+      ctx.fillText('© 2026', 512, 600);
+
+      // Kode seri kecil di bagian bawah kemasan
+      ctx.font = '600 44px "JetBrains Mono", monospace';
+      ctx.fillStyle = 'rgba(148, 163, 184, 0.65)';
+      ctx.fillText('600E  TO-220', 512, 760);
+      ctx.restore();
+
+      const tex = new THREE.CanvasTexture(canvas);
+      tex.colorSpace = THREE.SRGBColorSpace;
+      tex.anisotropy = 8;
+      return tex;
+    }
+
+    // Tekstur Mikroskopis Permukaan Chip Silikon TRIAC (Die)
+    function createSiliconDieSurfaceTexture() {
+      const canvas = document.createElement('canvas');
+      canvas.width = 512;
+      canvas.height = 512;
+      const ctx = canvas.getContext('2d');
+
+      // Permukaan silikon gelap metalik
+      const grad = ctx.createLinearGradient(0, 0, 512, 512);
+      grad.addColorStop(0, '#2a2e3d');
+      grad.addColorStop(0.5, '#1e222e');
+      grad.addColorStop(1, '#2d3244');
+      ctx.fillStyle = grad;
+      ctx.fillRect(0, 0, 512, 512);
+
+      // Bingkai pasivasi oksida ungu-kebiruan metalik di sekeliling tepi die
+      ctx.strokeStyle = '#6366f1';
+      ctx.lineWidth = 34;
+      ctx.strokeRect(17, 17, 478, 478);
+
+      ctx.strokeStyle = '#a78bfa';
+      ctx.lineWidth = 5;
+      ctx.strokeRect(34, 34, 444, 444);
+
+      // Garis-garis mikro-sel emitter shorted-emitter khas TRIAC
+      ctx.strokeStyle = 'rgba(129, 140, 248, 0.16)';
+      ctx.lineWidth = 1.5;
+      for (let i = 48; i < 464; i += 16) {
+        ctx.beginPath(); ctx.moveTo(i, 44); ctx.lineTo(i, 468); ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(44, i); ctx.lineTo(468, i); ctx.stroke();
+      }
+
+      // Area takik Gate di pojok kanan bawah chip
+      ctx.fillStyle = '#312e81';
+      ctx.fillRect(340, 340, 128, 128);
+      ctx.strokeStyle = '#c4b5fd';
+      ctx.lineWidth = 3;
+      ctx.strokeRect(340, 340, 128, 128);
+
+      const tex = new THREE.CanvasTexture(canvas);
+      tex.colorSpace = THREE.SRGBColorSpace;
+      tex.anisotropy = 8;
+      return tex;
+    }
+
+    // Tekstur 5-Lapis Antiparalel P-N-P-N pada tepi potongan Chip Silikon
+    function create5LayerPNPNTexture() {
+      const canvas = document.createElement('canvas');
+      canvas.width = 512;
+      canvas.height = 128;
+      const ctx = canvas.getContext('2d');
+
+      const layers = [
+        { col: '#7c3aed', label: 'P1' },
+        { col: '#0284c7', label: 'N1' },
+        { col: '#6d28d9', label: 'P2' },
+        { col: '#0369a1', label: 'N2' },
+        { col: '#8b5cf6', label: 'N3/P3' }
+      ];
+      const h = 128 / layers.length;
+      layers.forEach((l, idx) => {
+        ctx.fillStyle = l.col;
+        ctx.fillRect(0, idx * h, 512, h);
+        ctx.strokeStyle = 'rgba(255,255,255,0.35)';
+        ctx.lineWidth = 1.5;
+        ctx.strokeRect(0, idx * h, 512, h);
+      });
+
+      const tex = new THREE.CanvasTexture(canvas);
+      tex.colorSpace = THREE.SRGBColorSpace;
+      return tex;
+    }
+
+    // =========================================================================
+    // 4. MEJA KERJA STUDIO
+    // =========================================================================
+    const benchMesh = new THREE.Mesh(
+      new THREE.CylinderGeometry(24, 24, 0.5, 72),
+      new THREE.MeshStandardMaterial({
+        map: createWorkbenchTexture(),
+        roughness: 0.72,
+        metalness: 0.12,
+        transparent: false,
+        opacity: 1.0
+      })
+    );
+    benchMesh.position.y = -0.25;
+    benchMesh.receiveShadow = true;
+    scene.add(benchMesh);
+
+    const stageRing = new THREE.Mesh(
+      new THREE.RingGeometry(3.55, 3.62, 96),
+      new THREE.MeshBasicMaterial({ color: '#38bdf8', transparent: true, opacity: 0.25, side: THREE.DoubleSide })
+    );
+    stageRing.rotation.x = -Math.PI / 2;
+    stageRing.position.y = 0.002;
+    scene.add(stageRing);
+
+    // =========================================================================
+    // 5. MODEL 3D TRIAC BT136 (KEMASAN TO-220) — 100% SOLID, OPAQUE & WATERTIGHT
+    // =========================================================================
+    const triacRootGroup = new THREE.Group();
+    scene.add(triacRootGroup);
+
+    // Material PBR Utama (100% Solid / Opaque)
+    const brushedNickelMat = new THREE.MeshStandardMaterial({
+      map: createBrushedMetalTexture(),
+      color: '#e2e8f0',
+      metalness: 0.90,
+      roughness: 0.24,
+      transparent: false,
+      opacity: 1.0
+    });
+
+    const tinSilverPinMat = new THREE.MeshStandardMaterial({
+      color: '#e5ebf2',
+      metalness: 0.94,
+      roughness: 0.16,
+      transparent: false,
+      opacity: 1.0
+    });
+
+    const epoxyBlackMat = new THREE.MeshStandardMaterial({
+      color: '#191c22',
+      roughness: 0.45,
+      metalness: 0.07,
+      transparent: false,
+      opacity: 1.0,
+      depthWrite: true,
+      depthTest: true
+    });
+
+    const epoxyInnerRimMat = new THREE.MeshStandardMaterial({
+      color: '#2b303b',
+      roughness: 0.42,
+      metalness: 0.10,
+      transparent: false,
+      opacity: 1.0
+    });
+
+    const frontLaserMat = new THREE.MeshStandardMaterial({
+      map: createFrontLaserMarkingTexture(),
+      roughness: 0.44,
+      metalness: 0.07,
+      transparent: false,
+      opacity: 1.0
+    });
+
+    // Substrat Tembaga Hangat (#cf7f48)
+    const copperSubstrateMat = new THREE.MeshStandardMaterial({
+      color: '#cf7f48',
+      emissive: '#7c2d12',
+      emissiveIntensity: 0.12,
+      metalness: 0.88,
+      roughness: 0.22,
+      transparent: false,
+      opacity: 1.0
+    });
+
+    // Leadframe Tembaga-Emas
+    const copperLeadframeMat = new THREE.MeshStandardMaterial({
+      color: '#d98a4e',
+      emissive: '#78350f',
+      emissiveIntensity: 0.12,
+      metalness: 0.90,
+      roughness: 0.20,
+      transparent: false,
+      opacity: 1.0
+    });
+
+    // Kawat Emas 24K
+    const goldWireMat = new THREE.MeshStandardMaterial({
+      color: '#fde047',
+      emissive: '#854d0e',
+      emissiveIntensity: 0.18,
+      metalness: 0.96,
+      roughness: 0.14,
+      transparent: false,
+      opacity: 1.0
+    });
+
+    // Helper Siluet Bodi Bertingkat TO-220 (Stepped Sides: y = 2.15 .. 5.15)
+    function createTo220SteppedShape(inset = 0) {
+      const s = new THREE.Shape();
+      const wLow = 1.56 - inset;   // Lebar penuh bawah 3.12
+      const wHigh = 1.43 - inset;  // Lebar bahu atas bertingkat 2.86
+      const yBot = 2.15 + inset;
+      const yStep = 4.25;
+      const yTop = 5.15 - inset;
+
+      s.moveTo(-wLow, yBot);
+      s.lineTo(wLow, yBot);
+      s.lineTo(wLow, yStep);
+      s.lineTo(wHigh, yStep + 0.08);
+      s.lineTo(wHigh, yTop);
+      s.lineTo(-wHigh, yTop);
+      s.lineTo(-wHigh, yStep + 0.08);
+      s.lineTo(-wLow, yStep);
+      s.closePath();
+      return s;
+    }
+
+    // -------------------------------------------------------------------------
+    // 5A. TAB LOGAM HEATSINK ATAS (PERAK-NIKEL SIKAT + LUBANG BAUT BER-CHAMFER)
+    // -------------------------------------------------------------------------
+    const heatsinkTabGroup = new THREE.Group();
+    triacRootGroup.add(heatsinkTabGroup);
+
+    const tabShape = new THREE.Shape();
+    const tW = 1.56;
+    const tY0 = 5.05;
+    const tYNotch = 5.78;
+    const tYTop = 6.95;
+    const notchR = 0.15;
+
+    tabShape.moveTo(-tW, tY0);
+    tabShape.lineTo(tW, tY0);
+    tabShape.lineTo(tW, tYNotch - notchR);
+    tabShape.absarc(tW, tYNotch, notchR, -Math.PI / 2, Math.PI / 2, true);
+    tabShape.lineTo(tW, tYTop - 0.14);
+    tabShape.lineTo(tW - 0.14, tYTop);
+    tabShape.lineTo(-tW + 0.14, tYTop);
+    tabShape.lineTo(-tW, tYTop - 0.14);
+    tabShape.lineTo(-tW, tYNotch + notchR);
+    tabShape.absarc(-tW, tYNotch, notchR, Math.PI / 2, -Math.PI / 2, true);
+    tabShape.lineTo(-tW, tY0);
+    tabShape.closePath();
+
+    // Lubang baut bundar di tengah tab (x = 0, y = 6.10, r = 0.46)
+    const boltHole = new THREE.Path();
+    boltHole.absarc(0, 6.10, 0.46, 0, Math.PI * 2, false);
+    tabShape.holes.push(boltHole);
+
+    const tabGeo = new THREE.ExtrudeGeometry(tabShape, {
+      depth: 0.30,
+      bevelEnabled: true,
+      bevelThickness: 0.03,
+      bevelSize: 0.03,
+      bevelSegments: 3
+    });
+    const tabMesh = new THREE.Mesh(tabGeo, brushedNickelMat);
+    tabMesh.position.z = -0.54;
+    tabMesh.castShadow = true;
+    tabMesh.receiveShadow = true;
+    tabMesh.userData.partKey = 'heatsink_tab';
+    heatsinkTabGroup.add(tabMesh);
+
+    // Cincin Chamfer Metalik di sekeliling lubang baut
+    const chamferRingGeo = new THREE.TorusGeometry(0.47, 0.028, 16, 48);
+    const chamferRingFront = new THREE.Mesh(chamferRingGeo, tinSilverPinMat);
+    chamferRingFront.position.set(0, 6.10, -0.22);
+    chamferRingFront.userData.partKey = 'heatsink_tab';
+    heatsinkTabGroup.add(chamferRingFront);
+
+    // -------------------------------------------------------------------------
+    // 5B. WADAH BELAKANG & BINGKAI RONGGA SELUBUNG PLASTIK TO-220
+    // -------------------------------------------------------------------------
+    const rearCasingGroup = new THREE.Group();
+    triacRootGroup.add(rearCasingGroup);
+
+    // Pelat belakang solid TO-220 (z = -0.56 .. -0.24)
+    const rearBackGeo = new THREE.ExtrudeGeometry(createTo220SteppedShape(0), {
+      depth: 0.32,
+      bevelEnabled: true,
+      bevelThickness: 0.025,
+      bevelSize: 0.025,
+      bevelSegments: 2
+    });
+    const rearBackMesh = new THREE.Mesh(rearBackGeo, epoxyBlackMat);
+    rearBackMesh.position.z = -0.56;
+    rearBackMesh.castShadow = true;
+    rearBackMesh.receiveShadow = true;
+    rearBackMesh.userData.partKey = 'casing_to220';
+    rearCasingGroup.add(rearBackMesh);
+
+    // Bingkai dinding keliling rongga internal (z = -0.24 .. +0.16)
+    const cavityOuter = createTo220SteppedShape(0);
+    const cavityInner = createTo220SteppedShape(0.26);
+    cavityOuter.holes.push(cavityInner);
+
+    const cavityWallGeo = new THREE.ExtrudeGeometry(cavityOuter, {
+      depth: 0.40,
+      bevelEnabled: false
+    });
+    const cavityWallMesh = new THREE.Mesh(cavityWallGeo, [epoxyInnerRimMat, epoxyBlackMat]);
+    cavityWallMesh.position.z = -0.24;
+    cavityWallMesh.castShadow = true;
+    cavityWallMesh.receiveShadow = true;
+    cavityWallMesh.userData.partKey = 'casing_to220';
+    rearCasingGroup.add(cavityWallMesh);
+
+    // -------------------------------------------------------------------------
+    // 5C. SUBSTRAT TEMBAGA (HEATSINK BELAKANG TERHUBUNG KE PIN 2 MT2 & TAB)
+    // -------------------------------------------------------------------------
+    const copperSubstrateGroup = new THREE.Group();
+    triacRootGroup.add(copperSubstrateGroup);
+
+    const subShape = new THREE.Shape();
+    // Pelat dasar tembaga di tengah rongga + kaki sambungan tengah ke Pin 2 (MT2)
+    subShape.moveTo(-0.24, 2.22);
+    subShape.lineTo(0.24, 2.22);
+    subShape.lineTo(0.24, 3.04);
+    subShape.lineTo(1.16, 3.04);
+    subShape.lineTo(1.16, 4.18);
+    subShape.lineTo(1.04, 4.26);
+    subShape.lineTo(1.04, 4.82);
+    subShape.lineTo(-1.04, 4.82);
+    subShape.lineTo(-1.04, 4.26);
+    subShape.lineTo(-1.16, 4.18);
+    subShape.lineTo(-1.16, 3.04);
+    subShape.lineTo(-0.24, 3.04);
+    subShape.closePath();
+
+    const subGeo = new THREE.ExtrudeGeometry(subShape, {
+      depth: 0.14,
+      bevelEnabled: true,
+      bevelThickness: 0.015,
+      bevelSize: 0.015,
+      bevelSegments: 2
+    });
+    const subMesh = new THREE.Mesh(subGeo, copperSubstrateMat);
+    subMesh.position.z = -0.23;
+    subMesh.castShadow = true;
+    subMesh.receiveShadow = true;
+    subMesh.userData.partKey = 'copper_substrate';
+    copperSubstrateGroup.add(subMesh);
+
+    // -------------------------------------------------------------------------
+    // 5D. LEADFRAME TEMBAGA (PULAU KIRI MT1 & PULAU KANAN GATE TERISOLASI)
+    // -------------------------------------------------------------------------
+    const leadframeGroup = new THREE.Group();
+    triacRootGroup.add(leadframeGroup);
+
+    function createLeadframeIsland(sideSign) {
+      // sideSign: -1 untuk Kiri (Pin 1 / MT1), +1 untuk Kanan (Pin 3 / Gate)
+      const s = new THREE.Shape();
+      const xOuter = sideSign * 1.12;
+      const xInner = sideSign * 0.42;
+      const xPin = sideSign * 0.84;
+
+      if (sideSign < 0) {
+        s.moveTo(xOuter, 2.22);
+        s.lineTo(xPin + 0.22, 2.22);
+        s.lineTo(xPin + 0.22, 2.66);
+        s.lineTo(xInner, 2.66);
+        s.lineTo(xInner, 2.94);
+        s.lineTo(xOuter, 2.94);
+      } else {
+        s.moveTo(xPin - 0.22, 2.22);
+        s.lineTo(xOuter, 2.22);
+        s.lineTo(xOuter, 2.94);
+        s.lineTo(xInner, 2.94);
+        s.lineTo(xInner, 2.66);
+        s.lineTo(xPin - 0.22, 2.66);
+      }
+      s.closePath();
+
+      const geo = new THREE.ExtrudeGeometry(s, {
+        depth: 0.13,
+        bevelEnabled: true,
+        bevelThickness: 0.012,
+        bevelSize: 0.012,
+        bevelSegments: 2
+      });
+      const mesh = new THREE.Mesh(geo, copperLeadframeMat);
+      mesh.position.z = -0.22;
+      mesh.castShadow = true;
+      mesh.receiveShadow = true;
+      mesh.userData.partKey = 'copper_leadframe';
+
+      // Landasan Bonding Bundar (Circular Bonding Pad)
+      const padCyl = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.14, 0.15, 0.04, 24).rotateX(Math.PI / 2),
+        copperLeadframeMat
+      );
+      padCyl.position.set(sideSign * 0.62, 2.80, -0.075);
+      padCyl.userData.partKey = 'copper_leadframe';
+
+      const g = new THREE.Group();
+      g.add(mesh, padCyl);
+      return g;
+    }
+
+    const leftLeadframeMT1 = createLeadframeIsland(-1);
+    const rightLeadframeGate = createLeadframeIsland(1);
+    leadframeGroup.add(leftLeadframeMT1, rightLeadframeGate);
+
+    // -------------------------------------------------------------------------
+    // 5E. CHIP SILIKON (DIE TRIAC 5-LAPIS P-N-P-N + BINGKAI PASIVASI UNGU)
+    // -------------------------------------------------------------------------
+    const siliconDieGroup = new THREE.Group();
+    triacRootGroup.add(siliconDieGroup);
+
+    const DIE_CENTER_Y = 3.94;
+    const DIE_Z_BACK = -0.075;
+    const DIE_THICK = 0.11;
+    const DIE_SIZE = 1.32;
+
+    const dieTopMat = new THREE.MeshStandardMaterial({
+      map: createSiliconDieSurfaceTexture(),
+      metalness: 0.65,
+      roughness: 0.24,
+      transparent: false,
+      opacity: 1.0
+    });
+
+    // Sisi potongan die menampilkan struktur 5-lapis bolak-balik P-N-P-N antiparalel
+    const dieEdge5LayerMat = new THREE.MeshStandardMaterial({
+      map: create5LayerPNPNTexture(),
+      metalness: 0.55,
+      roughness: 0.28,
+      transparent: false,
+      opacity: 1.0
+    });
+
+    const dieMesh = new THREE.Mesh(
+      new THREE.BoxGeometry(DIE_SIZE, DIE_SIZE, DIE_THICK),
+      [dieEdge5LayerMat, dieEdge5LayerMat, dieEdge5LayerMat, dieEdge5LayerMat, dieTopMat, copperSubstrateMat]
+    );
+    dieMesh.position.set(0, DIE_CENTER_Y, DIE_Z_BACK + DIE_THICK * 0.5);
+    dieMesh.castShadow = true;
+    dieMesh.receiveShadow = true;
+    dieMesh.userData.partKey = 'silicon_die';
+    siliconDieGroup.add(dieMesh);
+
+    // Bingkai Pasivasi Oksida Ungu-Kebiruan Metalik 3D
+    const passFrameShape = new THREE.Shape();
+    const pfOut = DIE_SIZE * 0.505;
+    const pfIn = DIE_SIZE * 0.435;
+    passFrameShape.moveTo(-pfOut, -pfOut);
+    passFrameShape.lineTo(pfOut, -pfOut);
+    passFrameShape.lineTo(pfOut, pfOut);
+    passFrameShape.lineTo(-pfOut, pfOut);
+    passFrameShape.closePath();
+
+    const passHole = new THREE.Path();
+    passHole.moveTo(-pfIn, -pfIn);
+    passHole.lineTo(pfIn, -pfIn);
+    passHole.lineTo(pfIn, pfIn);
+    passHole.lineTo(-pfIn, pfIn);
+    passHole.closePath();
+    passFrameShape.holes.push(passHole);
+
+    const passFrameGeo = new THREE.ExtrudeGeometry(passFrameShape, {
+      depth: 0.022,
+      bevelEnabled: true,
+      bevelThickness: 0.006,
+      bevelSize: 0.006,
+      bevelSegments: 2
+    });
+    const passFrameMat = new THREE.MeshStandardMaterial({
+      color: '#6366f1',
+      emissive: '#312e81',
+      emissiveIntensity: 0.25,
+      metalness: 0.78,
+      roughness: 0.22
+    });
+    const passFrameMesh = new THREE.Mesh(passFrameGeo, passFrameMat);
+    passFrameMesh.position.set(0, DIE_CENTER_Y, DIE_Z_BACK + DIE_THICK);
+    passFrameMesh.userData.partKey = 'silicon_die';
+    siliconDieGroup.add(passFrameMesh);
+
+    // Bantalan Kontak Metalik Atas Chip Silikon:
+    // 1. Kontak MT1 (Tengah-Atas Chip)
+    const dieMt1PadMat = new THREE.MeshStandardMaterial({
+      color: '#e2e8f0',
+      metalness: 0.92,
+      roughness: 0.16
+    });
+    const dieMt1Pad = new THREE.Mesh(
+      new THREE.BoxGeometry(0.44, 0.34, 0.025),
+      dieMt1PadMat
+    );
+    dieMt1Pad.position.set(-0.04, DIE_CENTER_Y + 0.08, DIE_Z_BACK + DIE_THICK + 0.012);
+    dieMt1Pad.userData.partKey = 'silicon_die';
+    siliconDieGroup.add(dieMt1Pad);
+
+    // 2. Kontak Gate / G (Sudut Kanan Bawah Chip)
+    const dieGatePadMat = new THREE.MeshStandardMaterial({
+      color: '#fbbf24',
+      metalness: 0.92,
+      roughness: 0.16
+    });
+    const dieGatePad = new THREE.Mesh(
+      new THREE.BoxGeometry(0.22, 0.22, 0.025),
+      dieGatePadMat
+    );
+    dieGatePad.position.set(0.36, DIE_CENTER_Y - 0.36, DIE_Z_BACK + DIE_THICK + 0.012);
+    dieGatePad.userData.partKey = 'silicon_die';
+    siliconDieGroup.add(dieGatePad);
+
+    // -------------------------------------------------------------------------
+    // 5F. KAWAT PENGHUBUNG EMAS 24K (BONDING WIRES + BALL-BONDS)
+    // -------------------------------------------------------------------------
+    const bondingWiresGroup = new THREE.Group();
+    triacRootGroup.add(bondingWiresGroup);
+
+    // 1. Kawat Utama MT1: Leadframe MT1 (-0.62, 2.80, -0.06) -> Die MT1 Pad (-0.04, 4.02, +0.06)
+    const mt1WireStart = new THREE.Vector3(-0.62, 2.80, -0.055);
+    const mt1WireEnd = new THREE.Vector3(-0.04, DIE_CENTER_Y + 0.08, DIE_Z_BACK + DIE_THICK + 0.026);
+    const mt1WireCurve = new THREE.CatmullRomCurve3([
+      mt1WireStart,
+      new THREE.Vector3(-0.56, 3.12, 0.12),
+      new THREE.Vector3(-0.34, 3.68, 0.15),
+      mt1WireEnd
+    ]);
+    const mt1WireMesh = new THREE.Mesh(
+      new THREE.TubeGeometry(mt1WireCurve, 32, 0.022, 12, false),
+      goldWireMat
+    );
+    mt1WireMesh.castShadow = true;
+    mt1WireMesh.userData.partKey = 'bonding_wires';
+    bondingWiresGroup.add(mt1WireMesh);
+
+    // Ball-bond MT1
+    [mt1WireStart, mt1WireEnd].forEach((pt) => {
+      const b = new THREE.Mesh(new THREE.SphereGeometry(0.036, 14, 14), goldWireMat);
+      b.position.copy(pt);
+      b.userData.partKey = 'bonding_wires';
+      bondingWiresGroup.add(b);
+    });
+
+    // 2. Kawat Pemicu Gate: Leadframe Gate (+0.62, 2.80, -0.06) -> Die Gate Pad (+0.36, 3.58, +0.06)
+    const gateWireStart = new THREE.Vector3(0.62, 2.80, -0.055);
+    const gateWireEnd = new THREE.Vector3(0.36, DIE_CENTER_Y - 0.36, DIE_Z_BACK + DIE_THICK + 0.026);
+    const gateWireCurve = new THREE.CatmullRomCurve3([
+      gateWireStart,
+      new THREE.Vector3(0.58, 3.04, 0.10),
+      new THREE.Vector3(0.47, 3.34, 0.12),
+      gateWireEnd
+    ]);
+    const gateWireMesh = new THREE.Mesh(
+      new THREE.TubeGeometry(gateWireCurve, 28, 0.015, 10, false),
+      goldWireMat
+    );
+    gateWireMesh.castShadow = true;
+    gateWireMesh.userData.partKey = 'bonding_wires';
+    bondingWiresGroup.add(gateWireMesh);
+
+    // Ball-bond Gate
+    [gateWireStart, gateWireEnd].forEach((pt) => {
+      const b = new THREE.Mesh(new THREE.SphereGeometry(0.028, 12, 12), goldWireMat);
+      b.position.copy(pt);
+      b.userData.partKey = 'bonding_wires';
+      bondingWiresGroup.add(b);
+    });
+
+    // -------------------------------------------------------------------------
+    // 5G. 3 KAKI TERMINAL LOGAM TIMAH-PERAK TO-220 (MT1, MT2, GATE)
+    // -------------------------------------------------------------------------
+    const terminalsGroup = new THREE.Group();
+    triacRootGroup.add(terminalsGroup);
+
+    const PIN_SPECS = [
+      { num: 1, name: 'MT1',  x: -0.84 },
+      { num: 2, name: 'MT2',  x: 0.0   },
+      { num: 3, name: 'Gate', x: 0.84  }
+    ];
+    const pinMeshesByNum = {};
+
+    PIN_SPECS.forEach((p) => {
+      const g = new THREE.Group();
+
+      // Bahu atas lebar (shoulder: y = 1.62 .. 2.24)
+      const shoulder = new THREE.Mesh(
+        new THREE.BoxGeometry(0.42, 0.62, 0.14),
+        tinSilverPinMat
+      );
+      shoulder.position.set(p.x, 1.93, -0.15);
+      shoulder.castShadow = true;
+      shoulder.receiveShadow = true;
+      shoulder.userData.pinNum = p.num;
+      shoulder.userData.partKey = 'terminals';
+
+      // Transisi meruncing dari bahu lebar (0.42) ke kaki panjang (0.22)
+      const taper = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.21, 0.11, 0.22, 4).rotateY(Math.PI / 4),
+        tinSilverPinMat
+      );
+      taper.scale.set(1.0, 1.0, 0.62);
+      taper.position.set(p.x, 1.51, -0.15);
+      taper.castShadow = true;
+      taper.userData.pinNum = p.num;
+      taper.userData.partKey = 'terminals';
+
+      // Kaki panjang menyentuh meja kerja y = 0.0
+      const leg = new THREE.Mesh(
+        new THREE.BoxGeometry(0.22, 1.40, 0.13),
+        tinSilverPinMat
+      );
+      leg.position.set(p.x, 0.70, -0.15);
+      leg.castShadow = true;
+      leg.receiveShadow = true;
+      leg.userData.pinNum = p.num;
+      leg.userData.partKey = 'terminals';
+
+      g.add(shoulder, taper, leg);
+      terminalsGroup.add(g);
+      pinMeshesByNum[p.num] = [shoulder, taper, leg];
+    });
+
+    // -------------------------------------------------------------------------
+    // 5H. PENUTUP DEPAN EPOKSI WATERTIGHT BERKETEBALAN NYATA ("BT136 © 2026")
+    // -------------------------------------------------------------------------
+    const frontLidGroup = new THREE.Group();
+    triacRootGroup.add(frontLidGroup);
+
+    // 1. Dinding keliling bagian dalam penutup depan (z = +0.16 .. +0.34) membentuk ceruk rongga
+    const lidRimShape = createTo220SteppedShape(0);
+    const lidRecessHole = createTo220SteppedShape(0.26);
+    lidRimShape.holes.push(lidRecessHole);
+
+    const lidRimGeo = new THREE.ExtrudeGeometry(lidRimShape, {
+      depth: 0.18,
+      bevelEnabled: false
+    });
+    const lidRimMesh = new THREE.Mesh(lidRimGeo, [epoxyInnerRimMat, epoxyBlackMat]);
+    lidRimMesh.position.z = 0.16;
+    lidRimMesh.castShadow = true;
+    lidRimMesh.userData.partKey = 'casing_to220';
+    frontLidGroup.add(lidRimMesh);
+
+    // 2. Pelat penutup depan solid bertuliskan laser "BT136 © 2026" (z = +0.34 .. +0.58)
+    const lidPlateGeo = new THREE.ExtrudeGeometry(createTo220SteppedShape(0), {
+      depth: 0.24,
+      bevelEnabled: true,
+      bevelThickness: 0.03,
+      bevelSize: 0.03,
+      bevelSegments: 3
+    });
+
+    // Pemetaan UV presisi pada permukaan depan (+Z) agar teks "BT136 © 2026" tajam
+    const lpPos = lidPlateGeo.attributes.position;
+    const lpNorm = lidPlateGeo.attributes.normal;
+    const lpUv = lidPlateGeo.attributes.uv;
+    for (let i = 0; i < lpPos.count; i++) {
+      if (lpNorm.getZ(i) > 0.7) {
+        const px = lpPos.getX(i);
+        const py = lpPos.getY(i);
+        const u = (px + 1.56) / 3.12;
+        const v = (py - 2.15) / 3.00;
+        lpUv.setXY(i, u, v);
+      } else {
+        lpUv.setXY(i, 0.02, 0.02);
+      }
+    }
+    lpUv.needsUpdate = true;
+
+    const lidPlateMesh = new THREE.Mesh(lidPlateGeo, [frontLaserMat, epoxyBlackMat]);
+    lidPlateMesh.position.z = 0.34;
+    lidPlateMesh.castShadow = true;
+    lidPlateMesh.receiveShadow = true;
+    lidPlateMesh.userData.partKey = 'casing_to220';
+    frontLidGroup.add(lidPlateMesh);
+
+    // Garis Sumbu Bantu 3D untuk Mode Pecah Meledak (Exploded View)
+    const guidePts = [
+      new THREE.Vector3(-1.35, 2.35, -0.55), new THREE.Vector3(-1.35, 2.35, 1.85),
+      new THREE.Vector3(1.35, 2.35, -0.55),  new THREE.Vector3(1.35, 2.35, 1.85),
+      new THREE.Vector3(-1.25, 4.95, -0.55), new THREE.Vector3(-1.25, 4.95, 1.85),
+      new THREE.Vector3(1.25, 4.95, -0.55),  new THREE.Vector3(1.25, 4.95, 1.85)
+    ];
+    const guideGeo = new THREE.BufferGeometry().setFromPoints(guidePts);
+    const guideMat = new THREE.LineDashedMaterial({
+      color: '#38bdf8',
+      dashSize: 0.14,
+      gapSize: 0.08,
+      transparent: true,
+      opacity: 0.0
+    });
+    const explodeGuideLines = new THREE.LineSegments(guideGeo, guideMat);
+    explodeGuideLines.computeLineDistances();
+    triacRootGroup.add(explodeGuideLines);
+
+    // =========================================================================
+    // 6. SIMULASI SAKLAR AC DUA ARAH, DIMMER & MINI OSILOSKOP REAL-TIME
+    // =========================================================================
+    // Jalur Lengkap Konduksi Utama MT2 <-> MT1:
+    // Pin 2 (MT2) -> Substrat Tembaga -> Chip Silikon -> Kawat Emas Utama -> Leadframe MT1 -> Pin 1 (MT1)
+    const mainConductionCurve = new THREE.CatmullRomCurve3([
+      new THREE.Vector3(0.0, 0.10, -0.15),     // Ujung bawah Pin 2 (MT2)
+      new THREE.Vector3(0.0, 2.15, -0.15),     // Bahu Pin 2
+      new THREE.Vector3(0.0, 3.30, -0.12),     // Substrat Tembaga
+      new THREE.Vector3(0.0, 3.94, 0.02),      // Chip Silikon (Die)
+      new THREE.Vector3(-0.04, 4.02, 0.065),   // Kontak MT1 pada Die
+      new THREE.Vector3(-0.34, 3.68, 0.15),    // Puncak Kawat Bonding Emas
+      new THREE.Vector3(-0.62, 2.80, -0.055),  // Landasan Leadframe MT1
+      new THREE.Vector3(-0.84, 2.35, -0.12),   // Leadframe MT1
+      new THREE.Vector3(-0.84, 1.55, -0.15),   // Bahu Pin 1 (MT1)
+      new THREE.Vector3(-0.84, 0.10, -0.15)    // Ujung bawah Pin 1 (MT1)
+    ]);
+
+    // Jalur Pemicu Gate: Pin 3 (Gate) -> Leadframe Gate -> Kawat Halus Gate -> Die Gate Pad
+    const gateTriggerCurve = new THREE.CatmullRomCurve3([
+      new THREE.Vector3(0.84, 0.10, -0.15),    // Ujung bawah Pin 3 (Gate)
+      new THREE.Vector3(0.84, 1.85, -0.15),    // Bahu Pin 3
+      new THREE.Vector3(0.84, 2.45, -0.12),    // Leadframe Gate
+      new THREE.Vector3(0.62, 2.80, -0.055),   // Landasan Bonding Gate
+      new THREE.Vector3(0.47, 3.34, 0.12),     // Kawat Emas Halus Gate
+      new THREE.Vector3(0.36, 3.58, 0.065)     // Bantalan Gate Chip Silikon
+    ]);
+
+    const acParticlesGroup = new THREE.Group();
+    triacRootGroup.add(acParticlesGroup);
+
+    const mainChargeParticles = [];
+    const MAIN_PARTICLE_COUNT = 16;
+    const chargeGeo = new THREE.SphereGeometry(0.042, 12, 12);
+
+    for (let i = 0; i < MAIN_PARTICLE_COUNT; i++) {
+      const mat = new THREE.MeshBasicMaterial({ color: '#38bdf8' });
+      const mesh = new THREE.Mesh(chargeGeo, mat);
+      acParticlesGroup.add(mesh);
+      mainChargeParticles.push({
+        mesh,
+        mat,
+        u: i / MAIN_PARTICLE_COUNT
+      });
+    }
+
+    const gateChargeParticles = [];
+    const GATE_PARTICLE_COUNT = 6;
+    const gateSphereGeo = new THREE.SphereGeometry(0.032, 10, 10);
+
+    for (let i = 0; i < GATE_PARTICLE_COUNT; i++) {
+      const mat = new THREE.MeshBasicMaterial({ color: '#fde047' });
+      const mesh = new THREE.Mesh(gateSphereGeo, mat);
+      acParticlesGroup.add(mesh);
+      gateChargeParticles.push({
+        mesh,
+        u: i / GATE_PARTICLE_COUNT
+      });
+    }
+
+    function updatePowerTelemetryUI() {
+      const powerEl = document.getElementById('telemetry-power');
+      const vrmsEl = document.getElementById('telemetry-vrms');
+      const hdrBadge = document.getElementById('header-mode-badge');
+
+      if (!state.acEnabled) {
+        powerEl.textContent = '0.0 %';
+        powerEl.className = 'text-sm font-extrabold text-rose-400';
+        vrmsEl.textContent = '0.0 Vrms';
+        hdrBadge.textContent = 'OFF • BLOKIR AC';
+        hdrBadge.className = 'font-mono text-[10px] font-bold px-2 py-0.5 rounded-md bg-rose-500/20 text-rose-300 border border-rose-400/35';
+        return;
+      }
+
+      const alphaRad = (state.firingAngleDeg * Math.PI) / 180;
+      const dutyFactor = Math.max(0, 1 - alphaRad / Math.PI + Math.sin(2 * alphaRad) / (2 * Math.PI));
+      const powerPct = dutyFactor * 100;
+      const vrms = 220.0 * Math.sqrt(dutyFactor);
+
+      powerEl.textContent = `${powerPct.toFixed(1)} %`;
+      powerEl.className = 'text-sm font-extrabold text-emerald-400';
+      vrmsEl.textContent = `${vrms.toFixed(1)} Vrms`;
+
+      if (state.firingAngleDeg === 0) {
+        hdrBadge.textContent = 'ON PENUH (α=0°)';
+      } else {
+        hdrBadge.textContent = `DIMMER (α=${state.firingAngleDeg}°)`;
+      }
+      hdrBadge.className = 'font-mono text-[10px] font-bold px-2 py-0.5 rounded-md bg-sky-500/20 text-sky-300 border border-sky-400/35';
+    }
+
+    function setAcPreset(presetKey) {
+      state.acPreset = presetKey;
+      if (presetKey === 'off') {
+        state.acEnabled = false;
+      } else if (presetKey === 'on100') {
+        state.acEnabled = true;
+        state.firingAngleDeg = 0;
+      } else if (presetKey === 'dim75') {
+        state.acEnabled = true;
+        state.firingAngleDeg = 75;
+      } else if (presetKey === 'dim125') {
+        state.acEnabled = true;
+        state.firingAngleDeg = 125;
+      }
+
+      document.getElementById('slider-alpha').value = state.firingAngleDeg;
+      document.getElementById('firing-angle-label').textContent = state.acEnabled ? `${state.firingAngleDeg}°` : 'OFF';
+
+      document.querySelectorAll('.ac-preset-btn').forEach((btn) => {
+        const active = btn.dataset.acpreset === presetKey;
+        const badge = btn.querySelector('span:last-child');
+        if (active) {
+          btn.className = 'ac-preset-btn btn-studio py-2 px-3 bg-sky-600 text-white border border-sky-400 shadow-sm text-[11px] justify-between';
+          if (badge) badge.className = 'font-mono text-[10px] bg-white/20 px-1.5 py-0.5 rounded';
+        } else {
+          btn.className = 'ac-preset-btn btn-studio py-2 px-3 bg-slate-900 hover:bg-slate-800 text-slate-300 border border-slate-700 text-[11px] justify-between';
+          if (badge) badge.className = 'font-mono text-[10px] text-slate-400';
+        }
+      });
+
+      updatePowerTelemetryUI();
+    }
+
+    function stepAcBidirectionalSimulation(dt) {
+      // Siklus visual AC diperlambat agar arah aliran bolak-balik dapat diamati jelas (~0.55 Hz visual)
+      const prevPhase = state.acPhase;
+      state.acPhase = (state.acPhase + dt * Math.PI * 1.15) % (Math.PI * 2);
+
+      const alphaRad = (state.firingAngleDeg * Math.PI) / 180;
+      const inPositiveHalf = state.acPhase < Math.PI;
+      const localHalfAngle = inPositiveHalf ? state.acPhase : (state.acPhase - Math.PI);
+
+      // Deteksi momen pulsa pemicu Gate ketika sudut fase melewati alpha
+      if (state.acEnabled) {
+        const prevLocal = prevPhase < Math.PI ? prevPhase : (prevPhase - Math.PI);
+        if ((prevLocal < alphaRad && localHalfAngle >= alphaRad) || (alphaRad === 0 && prevPhase > state.acPhase)) {
+          state.gatePulseFlash = 1.0;
+        }
+      }
+      state.gatePulseFlash = Math.max(0, state.gatePulseFlash - dt * 3.4);
+
+      const isConducting = state.acEnabled && (localHalfAngle >= alphaRad);
+      const instantSin = Math.abs(Math.sin(state.acPhase));
+
+      // Update badge siklus di panel osiloskop
+      const cycleBadge = document.getElementById('ac-cycle-badge');
+      if (!state.acEnabled) {
+        cycleBadge.textContent = 'BLOKIR (GATE OFF)';
+        cycleBadge.className = 'font-mono text-[10px] font-bold px-2 py-0.5 rounded bg-rose-500/20 text-rose-300 border border-rose-400/35';
+      } else if (!isConducting) {
+        cycleBadge.textContent = `TUNDA FASE (< ${state.firingAngleDeg}°)`;
+        cycleBadge.className = 'font-mono text-[10px] font-bold px-2 py-0.5 rounded bg-slate-800 text-slate-300 border border-slate-600';
+      } else if (inPositiveHalf) {
+        cycleBadge.textContent = 'MT2 → MT1 (+AC)';
+        cycleBadge.className = 'font-mono text-[10px] font-bold px-2 py-0.5 rounded bg-sky-500/20 text-sky-300 border border-sky-400/35';
+      } else {
+        cycleBadge.textContent = 'MT1 → MT2 (−AC)';
+        cycleBadge.className = 'font-mono text-[10px] font-bold px-2 py-0.5 rounded bg-amber-500/20 text-amber-300 border border-amber-400/35';
+      }
+
+      // Gerakkan Partikel Pembawa Muatan 3D Bolak-Balik
+      const flowSpeed = (0.35 + instantSin * 0.95) * dt;
+      mainChargeParticles.forEach((p) => {
+        p.mesh.visible = isConducting;
+        if (isConducting) {
+          if (inPositiveHalf) {
+            // Setengah siklus positif: MT2 -> Substrat -> Chip -> Bonding Wire -> MT1 (Biru Cyan)
+            p.u = (p.u + flowSpeed) % 1.0;
+            p.mat.color.set('#38bdf8');
+          } else {
+            // Setengah siklus negatif: MT1 -> Bonding Wire -> Chip -> Substrat -> MT2 (Oranye-Emas)
+            p.u = (p.u - flowSpeed + 1.0) % 1.0;
+            p.mat.color.set('#fb923c');
+          }
+          mainConductionCurve.getPointAt(p.u, p.mesh.position);
+          const scale = 0.72 + instantSin * 0.45;
+          p.mesh.scale.setScalar(scale);
+        }
+      });
+
+      // Kilatan Pulsa Pemicu Emas pada Jalur Gate (Pin 3 -> Die Gate Pad)
+      const showGatePulse = state.acEnabled && state.gatePulseFlash > 0.05;
+      gateChargeParticles.forEach((gp) => {
+        gp.mesh.visible = showGatePulse;
+        if (showGatePulse) {
+          gp.u = (gp.u + dt * 2.4) % 1.0;
+          gateTriggerCurve.getPointAt(gp.u, gp.mesh.position);
+          gp.mesh.scale.setScalar(0.6 + state.gatePulseFlash * 0.7);
+        }
+      });
+
+      // Pendaran Halus Chip Silikon saat konduksi aktif / terpicu Gate
+      if (state.selectedPart !== 'silicon_die') {
+        passFrameMat.emissive.set(isConducting ? (inPositiveHalf ? '#0284c7' : '#d97706') : '#312e81');
+        passFrameMat.emissiveIntensity = isConducting ? (0.35 + instantSin * 0.45 + state.gatePulseFlash * 0.6) : 0.22;
+      }
+    }
+
+    function renderMiniOscilloscope() {
+      const canvas = document.getElementById('oscilloscope-canvas');
+      if (!canvas || canvas.offsetParent === null) return;
+
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      const rect = canvas.getBoundingClientRect();
+      const w = Math.max(10, Math.floor(rect.width * dpr));
+      const h = Math.max(10, Math.floor(rect.height * dpr));
+      if (canvas.width !== w || canvas.height !== h) {
+        canvas.width = w;
+        canvas.height = h;
+      }
+
+      const ctx = canvas.getContext('2d');
+      ctx.clearRect(0, 0, w, h);
+
+      const midY = h * 0.52;
+      const ampY = h * 0.36;
+
+      // Grid latar osiloskop
+      ctx.strokeStyle = 'rgba(148, 163, 184, 0.13)';
+      ctx.lineWidth = 1;
+      for (let x = 0; x <= w; x += w / 8) {
+        ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, h); ctx.stroke();
+      }
+      ctx.beginPath(); ctx.moveTo(0, midY); ctx.lineTo(w, midY); ctx.stroke();
+
+      const alphaRad = (state.firingAngleDeg * Math.PI) / 180;
+      const steps = 180;
+
+      // 1. Gelombang Sinus Input AC 220V (Garis Putus-Putus Abu-Abu)
+      ctx.save();
+      ctx.setLineDash([4 * dpr, 4 * dpr]);
+      ctx.strokeStyle = 'rgba(148, 163, 184, 0.45)';
+      ctx.lineWidth = 1.5 * dpr;
+      ctx.beginPath();
+      for (let i = 0; i <= steps; i++) {
+        const theta = (i / steps) * Math.PI * 2;
+        const x = (i / steps) * w;
+        const y = midY - Math.sin(theta) * ampY;
+        if (i === 0) ctx.moveTo(x, y);
+        else ctx.lineTo(x, y);
+      }
+      ctx.stroke();
+      ctx.restore();
+
+      // 2. Gelombang Output Beban Terpotong Fase (Phase-Controlled Output)
+      // Setengah Siklus Positif (0 .. PI) - Biru Cyan
+      ctx.strokeStyle = '#38bdf8';
+      ctx.lineWidth = 2.4 * dpr;
+      ctx.beginPath();
+      for (let i = 0; i <= steps / 2; i++) {
+        const theta = (i / steps) * Math.PI * 2;
+        const x = (i / steps) * w;
+        const cond = state.acEnabled && theta >= alphaRad;
+        const y = cond ? (midY - Math.sin(theta) * ampY) : midY;
+        if (i === 0) ctx.moveTo(x, y);
+        else ctx.lineTo(x, y);
+      }
+      ctx.stroke();
+
+      // Setengah Siklus Negatif (PI .. 2*PI) - Oranye-Emas
+      ctx.strokeStyle = '#fb923c';
+      ctx.lineWidth = 2.4 * dpr;
+      ctx.beginPath();
+      for (let i = steps / 2; i <= steps; i++) {
+        const theta = (i / steps) * Math.PI * 2;
+        const localTheta = theta - Math.PI;
+        const x = (i / steps) * w;
+        const cond = state.acEnabled && localTheta >= alphaRad;
+        const y = cond ? (midY - Math.sin(theta) * ampY) : midY;
+        if (i === steps / 2) ctx.moveTo(x, y);
+        else ctx.lineTo(x, y);
+      }
+      ctx.stroke();
+
+      // 3. Pulsa Pemicu Gate (Kuning Emas) pada sudut alpha dan PI + alpha
+      if (state.acEnabled) {
+        [alphaRad, Math.PI + alphaRad].forEach((gAngle) => {
+          const gx = (gAngle / (Math.PI * 2)) * w;
+          ctx.strokeStyle = '#fde047';
+          ctx.lineWidth = 2.0 * dpr;
+          ctx.beginPath();
+          ctx.moveTo(gx, h - 4 * dpr);
+          ctx.lineTo(gx, h - 22 * dpr);
+          ctx.lineTo(gx + 5 * dpr, h - 22 * dpr);
+          ctx.lineTo(gx + 5 * dpr, h - 4 * dpr);
+          ctx.stroke();
+        });
+      }
+
+      // 4. Kursor Fase Live yang bergerak selaras dengan animasi 3D
+      const cursorX = (state.acPhase / (Math.PI * 2)) * w;
+      ctx.strokeStyle = 'rgba(255, 255, 255, 0.72)';
+      ctx.lineWidth = 1.4 * dpr;
+      ctx.beginPath();
+      ctx.moveTo(cursorX, 4 * dpr);
+      ctx.lineTo(cursorX, h - 4 * dpr);
+      ctx.stroke();
+
+      // Legenda Teks Mini Osiloskop
+      ctx.font = `700 ${9 * dpr}px "JetBrains Mono", monospace`;
+      ctx.fillStyle = '#94a3b8';
+      ctx.fillText('AC IN', 8 * dpr, 12 * dpr);
+      ctx.fillStyle = '#38bdf8';
+      ctx.fillText('OUT(+)', 48 * dpr, 12 * dpr);
+      ctx.fillStyle = '#fb923c';
+      ctx.fillText('OUT(−)', 92 * dpr, 12 * dpr);
+      ctx.fillStyle = '#fde047';
+      ctx.fillText('GATE', 136 * dpr, 12 * dpr);
+    }
+
+    // =========================================================================
+    // 7. LABEL PIN 3D TERPROYEKSI & INSPEKSI ANATOMI
+    // =========================================================================
+    const TRIAC_FLOATING_PINS = [
+      {
+        key: 'heatsink_tab',
+        label: 'Tab Logam (Heatsink / MT2)',
+        color: '#cbd5e1',
+        getAnchor: () => heatsinkTabGroup.localToWorld(new THREE.Vector3(-1.35, 6.25, -0.36)),
+        offset: { x: -64, y: -24 }
+      },
+      {
+        key: 'silicon_die',
+        label: 'Chip Silikon (Die 5-Lapis)',
+        color: '#8b5cf6',
+        getAnchor: () => siliconDieGroup.localToWorld(new THREE.Vector3(0.45, 4.18, 0.06)),
+        offset: { x: 66, y: -36 }
+      },
+      {
+        key: 'copper_substrate',
+        label: 'Substrat Tembaga',
+        color: '#cf7f48',
+        getAnchor: () => copperSubstrateGroup.localToWorld(new THREE.Vector3(-0.92, 4.45, -0.10)),
+        offset: { x: -68, y: -24 }
+      },
+      {
+        key: 'bonding_wires',
+        label: 'Kawat Penghubung (Bonding)',
+        color: '#fde047',
+        getAnchor: () => bondingWiresGroup.localToWorld(new THREE.Vector3(0.48, 3.32, 0.12)),
+        offset: { x: 74, y: 12 }
+      },
+      {
+        key: 'copper_leadframe',
+        label: 'Leadframe Tembaga',
+        color: '#eab308',
+        getAnchor: () => leadframeGroup.localToWorld(new THREE.Vector3(-0.84, 2.75, -0.10)),
+        offset: { x: -72, y: 12 }
+      },
+      {
+        key: 'terminals',
+        label: 'Pin 1 (MT1) • Pin 2 (MT2) • Pin 3 (Gate)',
+        color: '#38bdf8',
+        getAnchor: () => terminalsGroup.localToWorld(new THREE.Vector3(0.0, 0.85, -0.15)),
+        offset: { x: 0, y: 42 }
+      }
+    ];
+
+    const pinsContainer = document.getElementById('annotation-pins-container');
+    const linesSvg = document.getElementById('annotation-lines');
+    const pinElements = [];
+
+    TRIAC_FLOATING_PINS.forEach((item) => {
+      const line = document.createElementNS('http://www.w3.org/2000/svg', 'line');
+      line.setAttribute('stroke', item.color);
+      line.setAttribute('stroke-width', '1.6');
+      line.setAttribute('stroke-dasharray', '3 3');
+      line.setAttribute('opacity', '0.88');
+      linesSvg.appendChild(line);
+
+      const dot = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
+      dot.setAttribute('r', '4');
+      dot.setAttribute('fill', item.color);
+      dot.setAttribute('stroke', '#0f172a');
+      dot.setAttribute('stroke-width', '1.5');
+      linesSvg.appendChild(dot);
+
+      const pin = document.createElement('div');
+      pin.className = 'annotation-pin';
+      pin.innerHTML = `
+        <div class="annotation-badge" data-key="${item.key}">
+          <span class="annotation-dot" style="background:${item.color}"></span>
+          <span>${item.label}</span>
+        </div>
+      `;
+      pin.addEventListener('click', (e) => {
+        e.stopPropagation();
+        selectTriacPart(item.key, true);
+      });
+      pinsContainer.appendChild(pin);
+
+      pinElements.push({ config: item, line, dot, pin });
+    });
+
+    function updateAnnotationsProjection() {
+      const layer = document.getElementById('annotations-layer');
+      if (!state.labelsVisible) {
+        layer.style.display = 'none';
+        return;
+      }
+      layer.style.display = 'block';
+
+      const w = window.innerWidth;
+      const h = window.innerHeight;
+      const isMobile = w < 640;
+
+      pinElements.forEach(({ config, line, dot, pin }) => {
+        const anchor3D = config.getAnchor();
+        const projected = anchor3D.clone().project(camera);
+
+        if (projected.z > 1) {
+          pin.style.opacity = '0';
+          line.style.opacity = '0';
+          dot.style.opacity = '0';
+          return;
+        }
+
+        const sx = (projected.x * 0.5 + 0.5) * w;
+        const sy = (-projected.y * 0.5 + 0.5) * h;
+
+        const scaleOff = isMobile ? 0.62 : 1.0;
+        const bx = Math.max(92, Math.min(w - 92, sx + config.offset.x * scaleOff));
+        const by = Math.max(82, Math.min(h - 28, sy + config.offset.y * scaleOff));
+
+        pin.style.opacity = '1';
+        pin.style.left = `${bx}px`;
+        pin.style.top = `${by}px`;
+
+        line.style.opacity = '0.88';
+        line.setAttribute('x1', sx);
+        line.setAttribute('y1', sy);
+        line.setAttribute('x2', bx);
+        line.setAttribute('y2', by - 6);
+
+        dot.style.opacity = '1';
+        dot.setAttribute('cx', sx);
+        dot.setAttribute('cy', sy);
+
+        const badge = pin.querySelector('.annotation-badge');
+        badge.classList.toggle('active', state.selectedPart === config.key);
+      });
+    }
+
+    function initAnatomyList() {
+      const listEl = document.getElementById('anatomy-parts-list');
+      Object.entries(TRIAC_PARTS).forEach(([key, info]) => {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.dataset.partKey = key;
+        btn.className = 'anatomy-list-btn btn-studio py-1.5 px-2.5 bg-slate-900/90 hover:bg-slate-800 text-slate-200 border border-slate-700/90 text-[11px] justify-between';
+        btn.innerHTML = `
+          <span class="flex items-center gap-2 truncate">
+            <span class="w-2.5 h-2.5 rounded-full shrink-0" style="background:${info.dotColor}"></span>
+            <span class="truncate font-semibold">${info.shortLabel}</span>
+          </span>
+          <span class="text-[10px] font-mono font-bold text-sky-400 shrink-0">Fokus →</span>
+        `;
+        btn.addEventListener('click', () => selectTriacPart(key, true));
+        listEl.appendChild(btn);
+      });
+    }
+
+    function applyPartHighlight3D(key) {
+      brushedNickelMat.emissive.set('#000000');
+      epoxyBlackMat.emissive.set('#000000');
+      copperSubstrateMat.emissive.set('#7c2d12');
+      copperSubstrateMat.emissiveIntensity = 0.12;
+      copperLeadframeMat.emissive.set('#78350f');
+      copperLeadframeMat.emissiveIntensity = 0.12;
+      passFrameMat.emissive.set('#312e81');
+      passFrameMat.emissiveIntensity = 0.25;
+      goldWireMat.emissive.set('#854d0e');
+      goldWireMat.emissiveIntensity = 0.18;
+      tinSilverPinMat.emissive.set('#000000');
+
+      if (!key) return;
+      if (key === 'heatsink_tab') {
+        brushedNickelMat.emissive.set('#0284c7');
+        brushedNickelMat.emissiveIntensity = 0.35;
+      } else if (key === 'casing_to220') {
+        epoxyBlackMat.emissive.set('#1e3a8a');
+        epoxyBlackMat.emissiveIntensity = 0.40;
+      } else if (key === 'copper_substrate') {
+        copperSubstrateMat.emissive.set('#ea580c');
+        copperSubstrateMat.emissiveIntensity = 0.55;
+      } else if (key === 'silicon_die') {
+        passFrameMat.emissive.set('#8b5cf6');
+        passFrameMat.emissiveIntensity = 0.85;
+      } else if (key === 'copper_leadframe') {
+        copperLeadframeMat.emissive.set('#f59e0b');
+        copperLeadframeMat.emissiveIntensity = 0.65;
+      } else if (key === 'bonding_wires') {
+        goldWireMat.emissive.set('#fde047');
+        goldWireMat.emissiveIntensity = 0.85;
+      } else if (key === 'terminals') {
+        tinSilverPinMat.emissive.set('#0284c7');
+        tinSilverPinMat.emissiveIntensity = 0.40;
+      }
+    }
+
+    function selectTriacPart(key, focusCam = false) {
+      state.selectedPart = key;
+      const info = TRIAC_PARTS[key];
+      if (!info) return;
+
+      // Buka belahan otomatis jika menginspeksi komponen internal saat penutup masih tertutup
+      const internalKeys = ['copper_substrate', 'silicon_die', 'copper_leadframe', 'bonding_wires'];
+      if (internalKeys.includes(key) && state.splitTarget < 0.45) {
+        setSplitTarget(0.68);
+      }
+
+      applyPartHighlight3D(key);
+
+      document.querySelectorAll('.anatomy-list-btn').forEach((btn) => {
+        if (btn.dataset.partKey === key) {
+          btn.classList.add('ring-2', 'ring-sky-400', 'bg-sky-950/60');
+        } else {
+          btn.classList.remove('ring-2', 'ring-sky-400', 'bg-sky-950/60');
+        }
+      });
+
+      document.getElementById('part-info-dot').style.backgroundColor = info.dotColor;
+      document.getElementById('part-info-title').textContent = info.title;
+      document.getElementById('part-info-desc').textContent = info.desc;
+      document.getElementById('part-info-material').textContent = info.material;
+      document.getElementById('part-info-card').classList.remove('hidden');
+
+      if (focusCam && info.camPos && info.camTarget) {
+        animateCameraTo(info.camPos, info.camTarget, 0.85);
+      }
+    }
+
+    function selectPinTerminal(pinNum) {
+      state.selectedPin = pinNum;
+      const pInfo = PIN_INFO_MAP[pinNum];
+      if (!pInfo) return;
+
+      Object.entries(pinMeshesByNum).forEach(([num, meshes]) => {
+        const isSel = Number(num) === pinNum;
+        meshes.forEach((m) => {
+          m.material = isSel
+            ? new THREE.MeshStandardMaterial({ color: '#38bdf8', emissive: '#0284c7', emissiveIntensity: 0.48, metalness: 0.88, roughness: 0.16 })
+            : tinSilverPinMat;
+        });
+      });
+
+      document.getElementById('pinout-detail-text').textContent = pInfo.text;
+      const pinNames = { 1: 'Pin 1: MT1', 2: 'Pin 2: MT2 (Tab)', 3: 'Pin 3: Gate' };
+      document.getElementById('pinout-live-badge').textContent = pinNames[pinNum];
+
+      selectTriacPart(pInfo.part, false);
+    }
+
+    // =========================================================================
+    // 8. KINEMATIKA BELAH MELINTANG (CUTAWAY) & PECAH MELEDAK (EXPLODED VIEW)
+    // =========================================================================
+    function setSplitMode(mode) {
+      state.splitMode = mode;
+      const btnCut = document.getElementById('mode-cutaway');
+      const btnExp = document.getElementById('mode-exploded');
+      btnCut.className = mode === 'cutaway'
+        ? 'py-1.5 px-2 rounded-lg text-[11px] font-bold bg-sky-600 text-white shadow-sm transition'
+        : 'py-1.5 px-2 rounded-lg text-[11px] font-semibold text-slate-400 hover:text-white transition';
+      btnExp.className = mode === 'exploded'
+        ? 'py-1.5 px-2 rounded-lg text-[11px] font-bold bg-sky-600 text-white shadow-sm transition'
+        : 'py-1.5 px-2 rounded-lg text-[11px] font-semibold text-slate-400 hover:text-white transition';
+    }
+
+    function setSplitTarget(val01, cancelStartup = true) {
+      if (cancelStartup) state.startupAnimActive = false;
+      state.splitTarget = Math.max(0, Math.min(1, val01));
+      const pct = Math.round(state.splitTarget * 100);
+      document.getElementById('slider-split').value = pct;
+      document.getElementById('split-percent-label').textContent = `${pct}%`;
+      document.getElementById('btn-mobile-split-label').textContent =
+        state.splitTarget > 0.35 ? 'Utuh 0%' : 'Belah 68%';
+    }
+
+    function updateDissectionKinematics(dt) {
+      // Animasi pembukaan otomatis 1.3 detik dari 0% -> 68% saat halaman dimuat
+      if (state.startupAnimActive) {
+        state.startupElapsed += dt;
+        const raw = Math.min(1, state.startupElapsed / state.startupDuration);
+        const smooth = 1 - Math.pow(1 - raw, 3);
+        state.splitCurrent = 0.68 * smooth;
+        const pct = Math.round(state.splitCurrent * 100);
+        document.getElementById('slider-split').value = pct;
+        document.getElementById('split-percent-label').textContent = `${pct}%`;
+        if (raw >= 1) {
+          state.startupAnimActive = false;
+          state.splitCurrent = 0.68;
+        }
+      } else {
+        const lerpFactor = 1 - Math.exp(-8.5 * dt);
+        state.splitCurrent += (state.splitTarget - state.splitCurrent) * lerpFactor;
+        if (Math.abs(state.splitTarget - state.splitCurrent) < 0.0005) {
+          state.splitCurrent = state.splitTarget;
+        }
+      }
+
+      const t = state.splitCurrent;
+      const ease = 1 - Math.pow(1 - t, 3);
+      const isExploded = state.splitMode === 'exploded';
+
+      // PointLight khusus rongga menyala lebih kuat saat selubung dibuka
+      cavityLight.intensity = 1.0 + 2.5 * ease;
+
+      // Penutup depan epoksi BT136 bergeser ke KIRI-ATAS (-X, +Y, +Z) dan miring keluar
+      // sehingga seluruh rongga internal langsung terlihat jelas tanpa terhalang kamera
+      frontLidGroup.position.set(
+        -2.45 * ease,
+        1.28 * ease,
+        (isExploded ? 1.55 : 0.68) * ease
+      );
+      frontLidGroup.rotation.set(
+        -0.08 * ease,
+        -0.46 * ease,
+        0.15 * ease
+      );
+
+      if (isExploded) {
+        // Pecah Meledak (Exploded View): pemisahan sumbu Z berlapis
+        heatsinkTabGroup.position.z = -0.35 * ease;
+        rearCasingGroup.position.z = -0.25 * ease;
+        copperSubstrateGroup.position.z = 0.05 * ease;
+        leadframeGroup.position.z = 0.25 * ease;
+        siliconDieGroup.position.z = 0.55 * ease;
+        bondingWiresGroup.position.z = 0.78 * ease;
+        guideMat.opacity = 0.55 * ease;
+      } else {
+        // Belah Melintang (Cutaway): komponen internal menyatu presisi di dalam rongga
+        heatsinkTabGroup.position.z = 0;
+        rearCasingGroup.position.z = 0;
+        copperSubstrateGroup.position.z = 0;
+        leadframeGroup.position.z = 0;
+        siliconDieGroup.position.z = 0;
+        bondingWiresGroup.position.z = 0;
+        guideMat.opacity = 0.0;
+      }
+    }
+
+    function animateCameraTo(pos, target, duration = 0.85) {
+      state.cameraAnim = {
+        startPos: camera.position.clone(),
+        endPos: pos.clone(),
+        startTarget: controls.target.clone(),
+        endTarget: target.clone(),
+        elapsed: 0,
+        duration
+      };
+    }
+
+    // =========================================================================
+    // 9. TAMBAH OBJEK PENDAMPING RANGKAIAN DIMMER AC (+ OBJEK)
+    // =========================================================================
+    const extraObjectsGroup = new THREE.Group();
+    scene.add(extraObjectsGroup);
+
+    const SPAWN_SLOTS = [
+      { x: -4.2, z: 1.6 },  { x: 4.2, z: 1.6 },
+      { x: -4.5, z: -1.8 }, { x: 4.5, z: -1.8 },
+      { x: -2.6, z: 3.1 },  { x: 2.6, z: 3.1 },
+      { x: -6.2, z: 0.0 },  { x: 6.2, z: 0.0 }
+    ];
+
+    function buildDimmerCompanionObject(type) {
+      const group = new THREE.Group();
+
+      if (type === 'triac') {
+        // Mini TO-220 BT136 berdiri di meja kerja
+        const tab = new THREE.Mesh(new THREE.BoxGeometry(1.15, 0.75, 0.14), brushedNickelMat);
+        tab.position.set(0, 2.25, -0.06);
+        tab.castShadow = true;
+        const body = new THREE.Mesh(new THREE.BoxGeometry(1.18, 1.15, 0.34), epoxyBlackMat);
+        body.position.set(0, 1.35, 0);
+        body.castShadow = true;
+        group.add(tab, body);
+
+        [-0.32, 0, 0.32].forEach((px) => {
+          const leg = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.85, 0.07), tinSilverPinMat);
+          leg.position.set(px, 0.425, 0);
+          leg.castShadow = true;
+          group.add(leg);
+        });
+        group.userData.label = 'TRIAC BT136';
+      }
+      else if (type === 'diac') {
+        // DIAC DB3 (Kapsul kaca biru-oranye aksial DO-35)
+        const glassMat = new THREE.MeshPhysicalMaterial({
+          color: '#0284c7',
+          emissive: '#0369a1',
+          emissiveIntensity: 0.25,
+          transmission: 0.45,
+          transparent: true,
+          opacity: 0.92,
+          roughness: 0.12
+        });
+        const capsule = new THREE.Mesh(
+          new THREE.CylinderGeometry(0.18, 0.18, 0.82, 24).rotateZ(Math.PI / 2),
+          glassMat
+        );
+        capsule.position.y = 0.24;
+        capsule.castShadow = true;
+
+        const innerSlug = new THREE.Mesh(
+          new THREE.CylinderGeometry(0.11, 0.11, 0.36, 18).rotateZ(Math.PI / 2),
+          copperSubstrateMat
+        );
+        innerSlug.position.y = 0.24;
+        group.add(capsule, innerSlug);
+
+        [-1, 1].forEach((s) => {
+          const hLead = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.025, 0.42, 12).rotateZ(Math.PI / 2), tinSilverPinMat);
+          hLead.position.set(s * 0.60, 0.24, 0);
+          const vLead = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.025, 0.24, 12), tinSilverPinMat);
+          vLead.position.set(s * 0.80, 0.12, 0);
+          group.add(hLead, vLead);
+        });
+        group.userData.label = 'DIAC DB3 (Pemicu)';
+      }
+      else if (type === 'moc3021') {
+        // Optocoupler MOC3021 (Kemasan DIP-6 putih-krem)
+        const whiteDipMat = new THREE.MeshStandardMaterial({
+          color: '#f1f5f9',
+          roughness: 0.38,
+          metalness: 0.05
+        });
+        const body = new THREE.Mesh(new THREE.BoxGeometry(1.15, 0.42, 0.86), whiteDipMat);
+        body.position.y = 0.52;
+        body.castShadow = true;
+        group.add(body);
+
+        [-0.36, 0, 0.36].forEach((px) => {
+          [-0.48, 0.48].forEach((pz) => {
+            const leg = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.52, 0.06), tinSilverPinMat);
+            leg.position.set(px, 0.26, pz);
+            leg.castShadow = true;
+            group.add(leg);
+          });
+        });
+        group.userData.label = 'Optocoupler MOC3021';
+      }
+      else if (type === 'resistor100') {
+        // Resistor Gate 100 Ohm (Cokelat - Hitam - Cokelat - Emas)
+        const body = new THREE.Mesh(
+          new THREE.CylinderGeometry(0.20, 0.20, 1.05, 28).rotateZ(Math.PI / 2),
+          new THREE.MeshStandardMaterial({ color: '#e5cca0', roughness: 0.45 })
+        );
+        body.position.y = 0.24;
+        body.castShadow = true;
+        group.add(body);
+
+        [
+          { x: -0.32, col: '#78350f' }, // Cokelat (1)
+          { x: -0.11, col: '#0f172a' }, // Hitam (0)
+          { x: 0.10,  col: '#78350f' }, // Cokelat (x10)
+          { x: 0.34,  col: '#eab308' }  // Emas (5%)
+        ].forEach((b) => {
+          const band = new THREE.Mesh(
+            new THREE.CylinderGeometry(0.205, 0.205, 0.085, 28).rotateZ(Math.PI / 2),
+            new THREE.MeshStandardMaterial({ color: b.col, roughness: 0.35 })
+          );
+          band.position.set(b.x, 0.24, 0);
+          group.add(band);
+        });
+
+        [-1, 1].forEach((s) => {
+          const h = new THREE.Mesh(new THREE.CylinderGeometry(0.028, 0.028, 0.42, 12).rotateZ(Math.PI / 2), tinSilverPinMat);
+          h.position.set(s * 0.72, 0.24, 0);
+          const v = new THREE.Mesh(new THREE.CylinderGeometry(0.028, 0.028, 0.24, 12), tinSilverPinMat);
+          v.position.set(s * 0.92, 0.12, 0);
+          group.add(h, v);
+        });
+        group.userData.label = 'Resistor Gate 100Ω';
+      }
+      else if (type === 'snubber') {
+        // Kapasitor Snubber Polipropilena MKP X2 (Kotak Kuning)
+        const capMat = new THREE.MeshStandardMaterial({
+          color: '#facc15',
+          roughness: 0.32,
+          metalness: 0.06
+        });
+        const box = new THREE.Mesh(new THREE.BoxGeometry(1.15, 0.85, 0.46), capMat);
+        box.position.y = 0.68;
+        box.castShadow = true;
+        group.add(box);
+
+        [-0.38, 0.38].forEach((lx) => {
+          const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 0.28, 12), tinSilverPinMat);
+          leg.position.set(lx, 0.14, 0);
+          leg.castShadow = true;
+          group.add(leg);
+        });
+        group.userData.label = 'Kapasitor Snubber X2';
+      }
+
+      return group;
+    }
+
+    function spawnExtraObject(type) {
+      const idx = state.extraCounter++;
+      const mesh = buildDimmerCompanionObject(type);
+      const slot = SPAWN_SLOTS[state.extraObjects.length % SPAWN_SLOTS.length];
+      const offsetLoop = Math.floor(state.extraObjects.length / SPAWN_SLOTS.length) * 1.1;
+      mesh.position.set(slot.x + (slot.x >= 0 ? offsetLoop : -offsetLoop), 0, slot.z);
+      mesh.rotation.y = idx % 2 === 0 ? 0.25 : -0.25;
+
+      extraObjectsGroup.add(mesh);
+      state.extraObjects.push({ id: `obj-${idx}`, mesh });
+      document.getElementById('extra-count-badge').textContent = `${state.extraObjects.length} Objek`;
+      showToast(`${mesh.userData.label} ditambahkan ke meja kerja.`);
+    }
+
+    function clearExtraObjects(silent = false) {
+      while (extraObjectsGroup.children.length > 0) {
+        extraObjectsGroup.remove(extraObjectsGroup.children[0]);
+      }
+      state.extraObjects = [];
+      document.getElementById('extra-count-badge').textContent = '0 Objek';
+      if (!silent) showToast('Semua objek tambahan dibersihkan.');
+    }
+
+    // =========================================================================
+    // 10. CINEMATIC TOUR 4 BABAK DENGAN NARASI SUBTITLE OTOMATIS
+    // =========================================================================
+    const TOUR_STAGES = [
+      {
+        end: 6.0,
+        tag: 'BABAK 1/4',
+        title: 'Kemasan TO-220, Tab Heatsink & 3 Terminal',
+        subtitle: 'TRIAC BT136 (4A 600V) dikemas dalam standar TO-220 dengan Tab Logam Heatsink nikel-perak di atas dan 3 terminal utama: Pin 1 (MT1), Pin 2 (MT2 yang menyatu dengan tab), serta Pin 3 (Gate).'
+      },
+      {
+        end: 12.0,
+        tag: 'BABAK 2/4',
+        title: 'Membuka Penutup Epoksi BT136',
+        subtitle: 'Penutup depan berlabel laser BT136 © 2026 bergeser ke kiri-atas dan miring keluar secara presisi, menyingkap Substrat Tembaga hangat serta dua pulau Leadframe Tembaga.'
+      },
+      {
+        end: 18.0,
+        tag: 'BABAK 3/4',
+        title: 'Close-Up Chip Silikon 5-Lapis P-N-P-N & Kawat Emas',
+        subtitle: 'Di tengah substrat tembaga terpasang Chip Silikon 5-lapis antiparalel berbingkai pasivasi ungu-kebiruan, terhubung ke MT1 dan Gate melalui dua kawat bonding emas 24K.'
+      },
+      {
+        end: 24.0,
+        tag: 'BABAK 4/4',
+        title: 'Konduksi Arus AC Dua Arah (Dimmer & Saklar AC)',
+        subtitle: 'Ketika Gate dipicu, TRIAC menghantarkan arus bolak-balik secara dua arah: dari MT2 ke MT1 pada setengah siklus positif (biru) dan berbalik dari MT1 ke MT2 pada setengah siklus negatif (oranye).'
+      }
+    ];
+
+    function startCinematicTour() {
+      state.tourTime = 0;
+      state.tourState = 'playing';
+      state.cameraAnim = null;
+      state.autoRotate = false;
+      updateAutoRotateUI();
+
+      setSplitMode('cutaway');
+      setSplitTarget(0.0);
+      setAcPreset('dim75');
+      selectTriacPart('casing_to220', false);
+
+      document.getElementById('tour-subtitle-box').classList.remove('hidden');
+      document.getElementById('tour-status-badge').textContent = 'Berjalan';
+      document.getElementById('tour-status-badge').className = 'text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-400 text-slate-950';
+      document.getElementById('btn-top-tour-label').textContent = 'Tur Aktif...';
+    }
+
+    function stopCinematicTour(interrupted = false) {
+      if (state.tourState === 'idle') return;
+      state.tourState = 'idle';
+      state.tourTime = 0;
+      document.getElementById('tour-subtitle-box').classList.add('hidden');
+      document.getElementById('tour-progress-bar').style.width = '0%';
+      document.getElementById('tour-status-badge').textContent = 'Siap';
+      document.getElementById('tour-status-badge').className = 'text-[10px] font-bold px-2 py-0.5 rounded-full bg-slate-900 text-slate-300 border border-slate-700';
+      document.getElementById('btn-top-tour-label').textContent = 'Cinematic Tour';
+      if (interrupted) showToast('Cinematic Tour dihentikan.');
+    }
+
+    function stepCinematicTour(dt) {
+      if (state.tourState !== 'playing') return;
+
+      state.tourTime += dt;
+      const t = state.tourTime;
+      document.getElementById('tour-progress-bar').style.width = `${Math.min(100, (t / state.tourDuration) * 100)}%`;
+
+      const stage = TOUR_STAGES.find((s) => t <= s.end) || TOUR_STAGES[3];
+      document.getElementById('tour-stage-tag').textContent = stage.tag;
+      document.getElementById('tour-stage-title').textContent = stage.title;
+      document.getElementById('tour-subtitle-text').textContent = stage.subtitle;
+
+      if (t <= 6.0) {
+        setSplitTarget(0.0);
+        const u = t / 6.0;
+        const angle = -0.35 + u * 0.85;
+        const radius = 8.0;
+        camera.position.set(Math.sin(angle) * radius, 4.9, Math.cos(angle) * radius);
+        controls.target.set(0, 3.65, 0);
+      }
+      else if (t <= 12.0) {
+        const u = (t - 6.0) / 6.0;
+        const smoothU = u * u * (3 - 2 * u);
+        setSplitTarget(Math.min(0.80, u * 1.25));
+        if (state.selectedPart !== 'copper_substrate' && u > 0.4) selectTriacPart('copper_substrate', false);
+        camera.position.set(
+          THREE.MathUtils.lerp(3.8, 1.8, smoothU),
+          THREE.MathUtils.lerp(4.9, 4.5, smoothU),
+          THREE.MathUtils.lerp(6.8, 4.4, smoothU)
+        );
+        controls.target.set(0, 3.75, 0);
+      }
+      else if (t <= 18.0) {
+        const u = (t - 12.0) / 6.0;
+        const smoothU = u * u * (3 - 2 * u);
+        setSplitTarget(0.80);
+        if (state.selectedPart !== 'silicon_die' && u < 0.55) selectTriacPart('silicon_die', false);
+        else if (state.selectedPart !== 'bonding_wires' && u >= 0.55) selectTriacPart('bonding_wires', false);
+        camera.position.set(
+          THREE.MathUtils.lerp(1.8, 0.45, smoothU),
+          THREE.MathUtils.lerp(4.5, 4.1, smoothU),
+          THREE.MathUtils.lerp(4.4, 2.35, smoothU)
+        );
+        controls.target.set(0, 3.85, 0);
+      }
+      else if (t <= 24.0) {
+        const u = (t - 18.0) / 6.0;
+        const smoothU = u * u * (3 - 2 * u);
+        if (state.selectedPart !== 'terminals' && u < 0.5) selectTriacPart('terminals', false);
+        camera.position.lerpVectors(new THREE.Vector3(0.45, 4.1, 2.35), INITIAL_CAM_POS, smoothU);
+        controls.target.lerpVectors(new THREE.Vector3(0, 3.85, 0), INITIAL_CAM_TARGET, smoothU);
+      }
+      else {
+        stopCinematicTour(false);
+        showToast('Cinematic Tour 4 Babak selesai!');
+      }
+
+      controls.update();
+    }
+
+    // =========================================================================
+    // 11. EVENT LISTENERS, RAYCASTING 3D, SCREENSHOT PNG & RESET
+    // =========================================================================
+    const raycaster = new THREE.Raycaster();
+    const pointerDown = new THREE.Vector2();
+    const pointerUp = new THREE.Vector2();
+
+    renderer.domElement.addEventListener('pointerdown', (e) => {
+      pointerDown.set(e.clientX, e.clientY);
+    });
+
+    renderer.domElement.addEventListener('pointerup', (e) => {
+      pointerUp.set(e.clientX, e.clientY);
+      if (pointerDown.distanceTo(pointerUp) > 6) return;
+
+      const rect = renderer.domElement.getBoundingClientRect();
+      const ndc = new THREE.Vector2(
+        ((e.clientX - rect.left) / rect.width) * 2 - 1,
+        -((e.clientY - rect.top) / rect.height) * 2 + 1
+      );
+      raycaster.setFromCamera(ndc, camera);
+      const hits = raycaster.intersectObjects(triacRootGroup.children, true);
+      if (hits.length > 0) {
+        const hitObj = hits[0].object;
+        if (hitObj.userData.pinNum) {
+          selectPinTerminal(hitObj.userData.pinNum);
+        } else if (hitObj.userData.partKey) {
+          selectTriacPart(hitObj.userData.partKey, false);
+        }
+      }
+    });
+
+    function showToast(message) {
+      const tc = document.getElementById('toast-container');
+      const el = document.createElement('div');
+      el.className = 'dark-pill px-4 py-2 rounded-full text-xs font-bold text-slate-100 border border-slate-600 shadow-xl transition-all duration-300 opacity-0 -translate-y-2';
+      el.textContent = message;
+      tc.appendChild(el);
+      requestAnimationFrame(() => el.classList.remove('opacity-0', '-translate-y-2'));
+      setTimeout(() => {
+        el.classList.add('opacity-0', '-translate-y-2');
+        setTimeout(() => el.remove(), 300);
+      }, 2400);
+    }
+
+    function captureHighResScreenshot() {
+      renderer.render(scene, camera);
+      const dataURL = renderer.domElement.toDataURL('image/png');
+
+      const flash = document.getElementById('camera-flash');
+      flash.style.opacity = '0.82';
+      setTimeout(() => { flash.style.opacity = '0'; }, 75);
+
+      const link = document.createElement('a');
+      link.download = 'triac-bt136-3d.png';
+      link.href = dataURL;
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+
+      showToast('Screenshot triac-bt136-3d.png berhasil diunduh!');
+    }
+
+    function resetStudio() {
+      stopCinematicTour(false);
+      state.autoRotate = false;
+      updateAutoRotateUI();
+
+      setSplitMode('cutaway');
+      setSplitTarget(0.68, true);
+      setAcPreset('on100');
+      clearExtraObjects(true);
+
+      state.selectedPart = null;
+      state.selectedPin = null;
+      applyPartHighlight3D(null);
+      Object.values(pinMeshesByNum).forEach((meshes) => meshes.forEach((m) => { m.material = tinSilverPinMat; }));
+
+      document.getElementById('part-info-card').classList.add('hidden');
+      document.getElementById('pinout-live-badge').textContent = 'Tab = MT2';
+      document.getElementById('pinout-detail-text').innerHTML =
+        'Klik kaki <strong>1 (MT1)</strong>, <strong>2 (MT2)</strong>, atau <strong>3 (Gate)</strong> pada diagram di atas atau pada model 3D untuk memeriksa jalur internalnya.';
+      document.querySelectorAll('.anatomy-list-btn').forEach((b) => b.classList.remove('ring-2', 'ring-sky-400', 'bg-sky-950/60'));
+
+      state.labelsVisible = true;
+      document.getElementById('btn-labels-text').textContent = 'Pin 3D: ON';
+
+      animateCameraTo(INITIAL_CAM_POS, INITIAL_CAM_TARGET, 0.85);
+      showToast('TRIAC 3D Studio dikembalikan ke kondisi awal.');
+    }
+
+    // Tab Navigation
+    document.querySelectorAll('.tab-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const tabId = btn.dataset.tab;
+        document.querySelectorAll('.tab-btn').forEach((b) => {
+          const active = b.dataset.tab === tabId;
+          b.className = active
+            ? 'tab-btn active py-2 px-1.5 rounded-xl text-[11px] font-bold bg-sky-600 text-white shadow-sm transition'
+            : 'tab-btn py-2 px-1.5 rounded-xl text-[11px] font-semibold text-slate-400 hover:text-white transition';
+        });
+        document.querySelectorAll('.tab-content').forEach((pane) => {
+          pane.classList.toggle('hidden', pane.id !== tabId);
+        });
+      });
+    });
+
+    // Struktur & Pemecahan Listeners
+    document.getElementById('mode-cutaway').addEventListener('click', () => setSplitMode('cutaway'));
+    document.getElementById('mode-exploded').addEventListener('click', () => setSplitMode('exploded'));
+    document.getElementById('slider-split').addEventListener('input', (e) => {
+      if (state.tourState === 'playing') stopCinematicTour(true);
+      setSplitTarget(Number(e.target.value) / 100);
+    });
+
+    ['btn-split-0', 'hdr-split-0'].forEach((id) => {
+      document.getElementById(id).addEventListener('click', () => {
+        if (state.tourState === 'playing') stopCinematicTour(true);
+        setSplitTarget(0.0);
+      });
+    });
+    ['btn-split-68', 'hdr-split-68'].forEach((id) => {
+      document.getElementById(id).addEventListener('click', () => {
+        if (state.tourState === 'playing') stopCinematicTour(true);
+        setSplitTarget(0.68);
+      });
+    });
+    ['btn-split-100', 'hdr-split-100'].forEach((id) => {
+      document.getElementById(id).addEventListener('click', () => {
+        if (state.tourState === 'playing') stopCinematicTour(true);
+        setSplitTarget(1.0);
+      });
+    });
+    document.getElementById('btn-mobile-split').addEventListener('click', () => {
+      if (state.tourState === 'playing') stopCinematicTour(true);
+      setSplitTarget(state.splitTarget > 0.35 ? 0.0 : 0.68);
+    });
+    document.getElementById('btn-part-toggle-split').addEventListener('click', () => {
+      setSplitTarget(state.splitTarget > 0.35 ? 0.0 : 0.68);
+    });
+    document.getElementById('btn-close-part-info').addEventListener('click', () => {
+      state.selectedPart = null;
+      applyPartHighlight3D(null);
+      document.getElementById('part-info-card').classList.add('hidden');
+      document.querySelectorAll('.anatomy-list-btn').forEach((b) => b.classList.remove('ring-2', 'ring-sky-400', 'bg-sky-950/60'));
+    });
+
+    // Diagram SVG Pinout Interaktif Listeners
+    document.querySelectorAll('.svg-pin-target').forEach((el) => {
+      el.addEventListener('click', () => selectPinTerminal(Number(el.dataset.pin)));
+    });
+
+    // Simulasi AC & Dimmer Listeners
+    document.querySelectorAll('.ac-preset-btn').forEach((btn) => {
+      btn.addEventListener('click', () => setAcPreset(btn.dataset.acpreset));
+    });
+    document.getElementById('slider-alpha').addEventListener('input', (e) => {
+      state.acEnabled = true;
+      state.firingAngleDeg = Number(e.target.value);
+      document.getElementById('firing-angle-label').textContent = `${state.firingAngleDeg}°`;
+      document.querySelectorAll('.ac-preset-btn').forEach((btn) => {
+        btn.className = 'ac-preset-btn btn-studio py-2 px-3 bg-slate-900 hover:bg-slate-800 text-slate-300 border border-slate-700 text-[11px] justify-between';
+      });
+      updatePowerTelemetryUI();
+    });
+
+    // Cinematic Tour Listeners
+    document.getElementById('btn-tour-start').addEventListener('click', startCinematicTour);
+    document.getElementById('btn-top-tour').addEventListener('click', () => {
+      if (state.tourState === 'playing') stopCinematicTour(true);
+      else startCinematicTour();
+    });
+    document.getElementById('btn-tour-stop').addEventListener('click', () => stopCinematicTour(true));
+    document.getElementById('btn-banner-stop-tour').addEventListener('click', () => stopCinematicTour(true));
+
+    // Kamera & Auto-Rotasi Listeners
+    function updateAutoRotateUI() {
+      controls.autoRotate = state.autoRotate;
+      controls.autoRotateSpeed = 1.8;
+      const btn = document.getElementById('btn-autorotate');
+      btn.textContent = `Auto-Rotasi: ${state.autoRotate ? 'ON' : 'OFF'}`;
+      btn.className = state.autoRotate
+        ? 'btn-studio px-2.5 py-1 text-[11px] bg-sky-600 text-white border border-sky-400'
+        : 'btn-studio px-2.5 py-1 text-[11px] bg-slate-900 hover:bg-slate-800 text-slate-300 border border-slate-700';
+    }
+    document.getElementById('btn-autorotate').addEventListener('click', () => {
+      if (state.tourState === 'playing') stopCinematicTour(true);
+      state.autoRotate = !state.autoRotate;
+      updateAutoRotateUI();
+    });
+
+    function orbitCameraBy(dTheta, dPhi) {
+      if (state.tourState === 'playing') stopCinematicTour(true);
+      state.cameraAnim = null;
+      const offset = camera.position.clone().sub(controls.target);
+      const spherical = new THREE.Spherical().setFromVector3(offset);
+      spherical.theta += dTheta;
+      spherical.phi = Math.max(0.18, Math.min(Math.PI * 0.48, spherical.phi + dPhi));
+      offset.setFromSpherical(spherical);
+      camera.position.copy(controls.target).add(offset);
+      controls.update();
+    }
+
+    function zoomCameraBy(factor) {
+      if (state.tourState === 'playing') stopCinematicTour(true);
+      state.cameraAnim = null;
+      const offset = camera.position.clone().sub(controls.target);
+      const newLen = Math.max(controls.minDistance, Math.min(controls.maxDistance, offset.length() * factor));
+      offset.setLength(newLen);
+      camera.position.copy(controls.target).add(offset);
+      controls.update();
+    }
+
+    document.getElementById('cam-left').addEventListener('click', () => orbitCameraBy(-0.28, 0));
+    document.getElementById('cam-right').addEventListener('click', () => orbitCameraBy(0.28, 0));
+    document.getElementById('cam-up').addEventListener('click', () => orbitCameraBy(0, -0.22));
+    document.getElementById('cam-down').addEventListener('click', () => orbitCameraBy(0, 0.22));
+    document.getElementById('cam-center').addEventListener('click', () => animateCameraTo(INITIAL_CAM_POS, INITIAL_CAM_TARGET, 0.7));
+    document.getElementById('cam-zoom-in').addEventListener('click', () => zoomCameraBy(0.82));
+    document.getElementById('cam-zoom-out').addEventListener('click', () => zoomCameraBy(1.22));
+
+    document.getElementById('preset-iso').addEventListener('click', () => {
+      if (state.tourState === 'playing') stopCinematicTour(true);
+      animateCameraTo(INITIAL_CAM_POS, INITIAL_CAM_TARGET, 0.85);
+    });
+    document.getElementById('preset-front').addEventListener('click', () => {
+      if (state.tourState === 'playing') stopCinematicTour(true);
+      animateCameraTo(new THREE.Vector3(0.0, 3.7, 8.6), new THREE.Vector3(0, 3.6, 0), 0.85);
+    });
+    document.getElementById('preset-closeup').addEventListener('click', () => {
+      if (state.tourState === 'playing') stopCinematicTour(true);
+      if (state.splitTarget < 0.5) setSplitTarget(0.75);
+      animateCameraTo(new THREE.Vector3(0.45, 4.15, 2.35), new THREE.Vector3(0.0, 3.88, 0.0), 0.9);
+    });
+    document.getElementById('preset-side').addEventListener('click', () => {
+      if (state.tourState === 'playing') stopCinematicTour(true);
+      animateCameraTo(new THREE.Vector3(8.6, 4.0, 0.0), new THREE.Vector3(0, 3.6, 0), 0.85);
+    });
+    document.getElementById('preset-top').addEventListener('click', () => {
+      if (state.tourState === 'playing') stopCinematicTour(true);
+      animateCameraTo(new THREE.Vector3(0.0, 9.8, 3.2), new THREE.Vector3(0, 4.2, 0), 0.85);
+    });
+
+    // Tambah Objek Listeners
+    document.querySelectorAll('.spawn-btn').forEach((btn) => {
+      btn.addEventListener('click', () => spawnExtraObject(btn.dataset.spawn));
+    });
+    document.getElementById('btn-clear-objects').addEventListener('click', () => clearExtraObjects(false));
+
+    // Bilah Atas Listeners
+    document.getElementById('btn-toggle-labels').addEventListener('click', () => {
+      state.labelsVisible = !state.labelsVisible;
+      document.getElementById('btn-labels-text').textContent = `Pin 3D: ${state.labelsVisible ? 'ON' : 'OFF'}`;
+    });
+    document.getElementById('btn-screenshot').addEventListener('click', captureHighResScreenshot);
+    document.getElementById('btn-reset').addEventListener('click', resetStudio);
+
+    const drawerEl = document.getElementById('control-drawer');
+    document.getElementById('btn-toggle-drawer').addEventListener('click', () => {
+      drawerEl.classList.toggle('collapsed');
+    });
+
+    window.addEventListener('resize', () => {
+      camera.aspect = window.innerWidth / window.innerHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(window.innerWidth, window.innerHeight);
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    });
+
+    // =========================================================================
+    // 11b. AUGMENTED REALITY (WebXR immersive-ar + hit-test)
+    // =========================================================================
+    const arBtn = document.getElementById('btn-ar');
+    const arOverlay = document.getElementById('ar-overlay');
+    const arHint = document.getElementById('ar-hint');
+    const arAnchor = new THREE.Group();
+    arAnchor.visible = false;
+    scene.add(arAnchor);
+
+    const AR_BASE_SCALE = 0.014;   // 1 unit model = 1.4 cm  (TRIAC ± 13 cm)
+    let arScale = AR_BASE_SCALE;
+    let xrSession = null;
+    let hitTestSource = null;
+    let arPlaced = false;
+    let arSavedBg = null, arSavedFog = null;
+
+    const reticle = new THREE.Mesh(
+      new THREE.RingGeometry(0.07, 0.09, 48).rotateX(-Math.PI / 2),
+      new THREE.MeshBasicMaterial({ color: '#38bdf8' })
+    );
+    reticle.matrixAutoUpdate = false;
+    reticle.visible = false;
+    scene.add(reticle);
+
+    arOverlay.addEventListener('beforexrselect', (e) => e.preventDefault());
+    arOverlay.querySelectorAll('button').forEach((b) =>
+      b.addEventListener('beforexrselect', (e) => e.preventDefault())
+    );
+
+    function applyArScale() {
+      arScale = Math.max(AR_BASE_SCALE * 0.3, Math.min(AR_BASE_SCALE * 5, arScale));
+      arAnchor.scale.setScalar(arScale);
+    }
+
+    async function startAR() {
+      if (!navigator.xr || !(await navigator.xr.isSessionSupported('immersive-ar').catch(() => false))) {
+        showToast('AR butuh Chrome Android (ARCore) via HTTPS. iPhone/iOS belum mendukung WebXR.');
+        return;
+      }
+      try {
+        if (state.tourState === 'playing') stopCinematicTour(true);
+        const session = await navigator.xr.requestSession('immersive-ar', {
+          requiredFeatures: ['hit-test'],
+          optionalFeatures: ['dom-overlay', 'local-floor'],
+          domOverlay: { root: arOverlay }
+        });
+        xrSession = session;
+        renderer.xr.setReferenceSpaceType('local');
+        await renderer.xr.setSession(session);
+
+        // Pindahkan model ke anchor AR
+        arAnchor.add(triacRootGroup);
+        arAnchor.add(extraObjectsGroup);
+        arSavedBg = scene.background; arSavedFog = scene.fog;
+        scene.background = null; scene.fog = null;
+        benchMesh.visible = false; stageRing.visible = false;
+        controls.enabled = false;
+        document.getElementById('annotations-layer').style.display = 'none';
+        arOverlay.style.display = 'block';
+        arPlaced = false;
+        arAnchor.visible = false;
+        arScale = AR_BASE_SCALE;
+        applyArScale();
+        arHint.textContent = 'Arahkan kamera ke lantai/meja, lalu ketuk cincin biru';
+        arHint.style.display = 'block';
+
+        const viewerSpace = await session.requestReferenceSpace('viewer');
+        hitTestSource = await session.requestHitTestSource({ space: viewerSpace });
+
+        session.addEventListener('select', onArSelect);
+        session.addEventListener('end', onArEnd);
+      } catch (err) {
+        console.error(err);
+        showToast('Gagal memulai AR: ' + (err && err.message ? err.message : err));
+      }
+    }
+
+    function onArSelect() {
+      if (arPlaced || !reticle.visible) return;
+      arAnchor.position.setFromMatrixPosition(reticle.matrix);
+      const camPos = new THREE.Vector3();
+      renderer.xr.getCamera().getWorldPosition(camPos);
+      arAnchor.rotation.set(0, Math.atan2(camPos.x - arAnchor.position.x, camPos.z - arAnchor.position.z), 0);
+      arAnchor.visible = true;
+      arPlaced = true;
+      reticle.visible = false;
+      arHint.style.display = 'none';
+    }
+
+    function onArEnd() {
+      xrSession = null;
+      hitTestSource = null;
+      reticle.visible = false;
+      scene.add(triacRootGroup);
+      scene.add(extraObjectsGroup);
+      arAnchor.visible = false;
+      scene.background = arSavedBg; scene.fog = arSavedFog;
+      benchMesh.visible = true; stageRing.visible = true;
+      controls.enabled = true;
+      arOverlay.style.display = 'none';
+      camera.position.copy(INITIAL_CAM_POS);
+      controls.target.copy(INITIAL_CAM_TARGET);
+      controls.update();
+    }
+
+    arBtn.addEventListener('click', startAR);
+    document.getElementById('ar-exit').addEventListener('click', () => xrSession && xrSession.end());
+    document.getElementById('ar-bigger').addEventListener('click', () => { arScale *= 1.25; applyArScale(); });
+    document.getElementById('ar-smaller').addEventListener('click', () => { arScale /= 1.25; applyArScale(); });
+    document.getElementById('ar-rotate').addEventListener('click', () => { arAnchor.rotation.y += Math.PI / 6; });
+    document.getElementById('ar-split').addEventListener('click', () => setSplitTarget(state.splitTarget > 0.35 ? 0 : 0.68));
+    document.getElementById('ar-move').addEventListener('click', () => {
+      arPlaced = false;
+      arAnchor.visible = false;
+      arHint.textContent = 'Arahkan ke permukaan baru, lalu ketuk cincin biru';
+      arHint.style.display = 'block';
+    });
+
+    // =========================================================================
+    // 11c. AR BERBASIS MARKER (AR.js + marker Hiro) — Android & iOS
+    // =========================================================================
+    const MK_IMG = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAtAAAALQCAIAAAA2NdDLAAAoO0lEQVR42u3dfZQV5WH48blz77IL7C6yIAHBgqU1GhWDBzSg0YiJCoSjotIi5tT6immM+JKcanypMVFbW5NqA42SQ8xBmqpUUEOrQQQDHhQrio1BjiIiCAFUwju7d+78/njK/VGjyN579w0/n78MYefOzL3sfO8zz8xk0jSNAABaUmwXAACCAwAQHAAAggMAEBwAgOAAABAcAIDgAAAQHACA4AAABAcAgOAAAAQHACA4AAAEBwAgOAAABAcAIDgAAMEBACA4AADBAQAIDgAAwQEACA4AAMEBALSOXAstN01TOxcAOpxMJtMii1UGAEBLa5ERjiRJdu3a1UKJBAC0kDRNa2pqstlsew+ONE0zmczOnTvPPPPMNWvW5HI5IygA0P5lMpl8Pt+vX7//+q//qq2tDQf09hscQRzH77zzzpo1a7x/ANCBJEkSxy1yQUlLTRqtrq6O4ziO40Kh4P0DgHYuHLKrq6tbaPkteJVKSA3BAQAdQqFQaLmJEO7DAQC0OMEBAAgOAEBwAAAIDgBAcAAAggMAQHAAAIIDAEBwAACCAwAQHAAAggMAEBwAgOAAABAcAIDgAAAQHACA4AAABAcAgOAAAAQHACA4AAAEBwAgOAAABAcAIDgAAMEBACA4AADBAQAIDgAAwQEACA4AAMEBAAgOAEBwAAAIDgBAcAAAggMAQHAAAIIDAEBwAACCAwAQHAAAggMAEBwAgOAAABAcAIDgAAAQHACA4AAABAcAgOAAAAQHACA4AAAEBwAgOAAABAcAIDgAAMEBACA4AADBAQAIDgAAwQEACA4AAMEBAAgOAEBwAAAIDgBAcAAAggMAQHAAAIIDAEBwAACCAwAQHAAAggMAEBwAgOAAABAcAIDgAAAQHACA4AAABAcAgOAAAAQHACA4AAAEBwAgOAAABAcAIDgAAMEBACA4AADBAQAIDgAAwQEACA4AAMEBAAgOAEBwAAAIDgBAcAAAggMAQHAAAIIDAEBwAACCAwAQHAAAggMAEBwAgOAAABAcAIDgAAAQHACA4AAABAcAgOAAAAQHACA4AAAEBwAgOAAABAcAIDgAAMEBACA4AADBAQAIDrsAABAcAIDgAAAQHACA4AAABAcAgOAAAAQHAIDgAAAEBwAgOAAABAcAIDgAAMEBACA4AADBAQAgOAAAwQEACA4AAMEBAAgOAEBwAAAIDgBAcAAACA4AQHAAAIIDAEBwAACCAwAQHAAAggMAEBwAAIIDAGgtObuA8mUymTgWr3BgKhQKaZraDwgO2l6apkmS2A8ACA5aRCaTSdO0d+/egwcPTtM0k8nYJ3AgfZfIZDJLly5dv359+MdunyA4aBtxHCdJMnTo0Mcff9zegAPSmDFjnnzyyfCP3d5AcNCWmpqakiRJkiSbzdobcMAI/6ibmprsCgQH7UImkwmpITjgAJPNZp0qpSJcWQAACA4AQHAAAAgOAEBwAACCAwBAcAAAggMAQHAAAIIDABAcAACCAwAQHACA4AAAEBwAgOAAABAcAIDgAAAEBwCA4AAABAcAIDgAAAQHACA4AAAEBwAgOAAAwQEAIDgAAMEBAAgOAADBAQAIDgAAwQEACA4AQHAAAAgOAEBwAACCAwBAcAAAggMAQHAAAIIDABAcAACCAwAQHACA4AAAEBwAgOAAABAcAIDgAAAEBwCA4AAABAcAIDgAAAQHACA4AAAEBwAgOAAAwQEAIDgAAMEBAAgOAADBAQAIDgAAwQEACA4AQHAAAAgOAEBwAACCAwBAcAAAggMAQHAAAIIDABAcAACCAwAQHACA4AAAEBwAgOAAABAcAIDgAAAEBwCA4AAABAcAIDgAAAQHACA4AAAEBwAgOAAAwQEAIDgAAMEBAAgOAADBAQAIDgAAwQEACA4AQHAAAAgOAEBwAACCAwBAcAAAggMAQHAAAIIDABAcAACCAwAQHACA4AAAEBwAgOAAABAcAIDgAAAEBwCA4AAABAcAIDgAAAQHACA4AAAEBwAgOAAAwQEAIDgAAMEBAAgOuwAAEBwAgOAAABAcAIDgAAAEBwCA4AAABAcAgOAAAAQHACA4AAAEBwAgOAAAwQEAIDgAAMEBACA4AADBAQAIDgAAwQEACA4AQHAAAAgOAEBwAAAIDgBAcAAAggMAQHAAAIIDABAcAACCAwAQHAAAggMAEBwAgOAAABAcAIDgAAAEBwCA4AAABAcAgOAAAAQHACA4AAAEBwAgOAAAwQEAIDgAAMEBACA4AADBAQAIDgAAwQEACA4AQHAAAAgOAEBwAAAIDgBAcAAAggMAQHAAAIIDABAcAACCAwAQHAAAggMAaG05u4DWlKZp+QvJZDIH2BaVs1FpmhYKhQpuUTab9UEFBAcdW7tqhQNjizKZjEQABAdEURQVCoU4jl955ZWrrrqqurq65G/k2Wx2x44d11xzzXnnnZckSRseaMMWrVix4vLLL89msyWPc2Sz2Z07d1577bVjx45t7haFv//444/fd999NTU1FRnniOP4gQce6N27d9hAH11AcNCRhOPx1q1bFy5cWP7Sxo0bF1XuXEY5tmzZsmDBgvKXc+6555awReHvr1y5cu7cuRXcqJ07d/rEAoKDjvxpy+Wy2Wwmkym5FXK5XD6f79SpUzvZomw2W+YoS/lbVF1dHVYjSZJy1iS8L9XV1QY2AMFBx5amaZIk5QRHJpNJkqQ9jG3svUVlHubL3KLiOlQkOMpcCMAn8VUGABAcAIDgAAAQHACA4AAABAcAgOAAAAQHAIDgAAAEBwAgOAAABAcAIDgAAMEBACA4AADBAQAgOACAVpGzC6BDy2QycRxns9nyl5OmaRz7EgIIDuCPNDU1FQqFxsbGiixt586daZraq4DgAP5XJpOJouhzn/vckCFDqqqqCoVCBX4j5HLV1dX2LSA4gP8VTqOMGzfuL/7iLyq+cOdWypemaRguCv8RAvEjfyH8YWYPOw3BAbRTjlJ/fBQvHstbf+ekaRqGmsLcmmatwEd+1luJ4ADa4yH2M1sw4TgdCiObzRbHDFp/HT4ygXfnzp0bN25ct27d6tWrN23atGXLls2bN2/bti1N065du3br1q1bt24NDQ39+vXr27fvwQcfXFdXV/zZvRfoE47gANpeoVCoyOyNouIxu/XXIZdrxm+kjz3GR1G0fY8ePXrU19d/7LmMluuM999//+WXX37uueeWLl26YsWK3//+99u3b0+SZN/Lqa2t7dmz55/92Z8NGjTo5JNPHjJkSN++fcMCw0s0d7AEBAdQYXEct/mX4FZehzCekc1mwyH5gw8+eO2115YsWfLKK6+sXLly7dq1u3bt2rJlyy9+8Yvzzz+/UCiUf83wJ6VGcR3ee++9uXPnzpkzZ+HChWvXrv3j/VPMhfAfew9KJUmybdu2bdu2rVq1au7cuffcc0/Pnj2PP/74kSNHjhw5cuDAgeElkiSRHQgOoG3GNuI4fu655x555JHq6uqKjDFkMpkbb7yxR48e+zkwENbh0UcfnT9/fk1NTWnrkMlkkiRpaGj47ne/W1NTs4+X3vssw/r16+fMmTNnzpznn39+3bp1ZY6XNEuSJCE1CoXC3LlzH3rooaeffnr9+vXFzclms+keYbX3vfnRXvNGC4XCpk2bwqbV19ePGDHiggsuGDVqVNeuXWUHggNos+B46aWX/uVf/qWCi/3Wt77V3OB46qmnpk6dWubr1tfXT5o0qaam5pNGFIr3JVu8ePHUqVNnz569adOm4jG7OMQS1jyMgrTEPg89sXv37n//93+fMmXK4sWL9x7GCK+bz+ebNVjykTGP4uZs2bJl1qxZs2bNOuKIIy655JKLL764oaGhWDz+CSA4gNbTpUuXXC6XzWY/daLApw4zpGlaXV1dwpGstrY2l8vlcrlmHWiL4jguFAo9e/b8pMQJx9dMJvPCCy/ccccdv/rVr8LGhlUNx/i9Nz9sSzg2V0rxHEoURTNmzLj77rtfeeWVYhxUdiZNcXPCwtM0Xb58+Xe+85377rtv0qRJEydO7Ny5c3g5U0oRHEDrjXPk8/mPHHFLDo5wLqC0dYiiqJzg+KSfDbXx/vvv33LLLffff3/4a+F0xidtchgLqauriyp0uUrxHMrzzz9/8803z5s3L6xDqJAy9/z+lEcYPlm9evW1117785///NZbbx07dqyhDjoWdQy0X+GA+uyzzw4fPnzy5Mn5fL44g/KTwigURnV1dW1tbUXWIbzo1q1br7vuulNOOWXevHnZbDaO4yRJKnt90L6TLkmScDZn2bJl55577oQJE9asWRNGttyNHsEBUNaX+2w2+9Of/vTMM89csWJFLpcL00v358dzuVyXLl3KHOEIAxi5XG7hwoUnnXTSPffcE+KjNVPjj/dJuCZoxowZw4YNe+SRR4rnlXxmEBwAzT6yhvM7N91008SJE5uamuI4DmeO9nMJNTU14bKOcgYVwhSKf/7nfx4xYsSyZcuaVTwtJ8wXyWaza9asGTdu3DXXXBOm7rb5ioHgADpYbYQj6PXXX//DH/6wud/gw5BGbW3tJ13wsp8H9TiOGxsbL7vsskmTJjU1NWWz2WYVT0srDnX8+Mc/HjVq1Lp168qfOAyCA/gMCV/fv/vd7/7TP/1TmBxawmG+a9euVVVV5RzLN27cOHr06KlTp4YLZNrhsTwMdeRyuaeffvrUU099/fXXNQeCA2B/D6K5XO7222+/++67S6uNMMJxyCGHVFVVlXBf8zBx5J133vna1742d+7cXC7Xzmdl5vP5XC73xhtvnH766S+//LLmQHAAfPqxM47jBx988JZbbil5bCM46KCDouZPpQyDK++8886ZZ5756quvlnxnkdbfb9lsdu3atSNHjnzxxRc1B4IDYF9HzYMOOmjRokUTJ04Md+YorTbCkEa3bt2a+4Nh3sa6detGjRq1fPnyjlIbQRiY2bBhw1lnnbVs2TLNgeCACkjbE29HpXTp0mXVqlXf+MY3du3aFf3fW32XoG/fvs1aSDj5sn379rPPPvv111/vWLWxd3OsX7/+rLPOevPNN8MQkc8VggNKF65OrKqqyrSdMJGw5GmJfORgH/7j8ssvf/vtt8PwRplLO+SQQ5r1I+EVL7744hdffLEj1sbezbFq1apzzz13y5Yt4dkuPmC0l1/ddgEdzpYtWzZv3tzY2NhyjwP9VOFk//vvv+/tqFRwrFy58s0336zUMbJnz57Rft/1K0mSXC53ww03PPzwwx23NvbelmXLll1yySWPPPJIODPl6bIIDmiecCT4wQ9+8OMf/7jNT1GH+zR4UyrYcOF5LuUvJ4qi/X9yWzhCz5o166677jowpj6E61YeffTRO++884Ybbgj/0wcMwQHNtmXLli1bttgPB57yayMkS1VVVY8ePaL9GOEIE0VXr1592WWXhZ9toXk54elrxc0Mow7hT4oPta/gS4dzK7fccsuJJ5548skne8YbggNKPKhU5KtwOzlGUpHPQ1GSJPX19ft5SiUc+K+88spNmza1xPDGPh5e/8efnOLjZyvysQwPXrn88stffPHF2tpaJ1YQHFDiL1P7QWQUj+Uf+Tx07tx5fy6LDd/7p06dOmfOnIrXRli9JEnCYgcOHDh48OBjjz32sMMOq6+vr6mpyefz27ZtW7du3auvvvrqq6++9tpr4QxdHMdRJR7GFqYZvfHGG7feeuuPfvQjgxwIDoDmKT6TPRyVc7ncgAEDBgwYcOSRRw4cOLBfv36HH354eJDKPr7Th5Mp69evv+mmmyo+YBbWMEmSXr16jRs37txzzx0yZEhtbe0+Vmb58uVz5syZMWPG0qVLwxLKue/Z3s3xk5/8ZPz48ccff7zmQHAA7Jc4jsOZgiiKhg4d+tWvfvVLX/rS4Ycf3r9//86dOzdrUWmaxnF82223/f73v6/g8EbxtE6vXr0mTZp0ySWX9OrVK/xf4SX2PrUReiJcZf2FL3zhC1/4wtVXX/3EE0/cddddS5YsCdtb/hXCTU1N119//bPPPuuUCoIDYH+HDaIoGj9+/Le+9a3hw4d/5Nv83pMxw4mJfX/1X7Zs2bRp08o8qH+kh8JqXHTRRd///vcPPfTQYmfEcbyP0YXifeSqqqrGjh07ZsyYyZMn33rrrX/4wx/KjKEwqvGb3/xm5syZ48aNM8hBW35hsAuAdq44H2LQoEFPPvnkjBkzQm3k8/kkScIxPhzRc7lcNpvdd20U3Xbbbbt3767U+ZRwEqR79+7Tp0+fNm3aoYceGh5nn81mw23iPnUDw6TRJEmqqqquvvrqRYsWDRs2rPxECBF2++237969OwwR+UQhOAA+5kAepmtMnDhx4cKFo0ePDpERRVExL5p1siA8fX7JkiWzZ88OHVORlUySZODAgc8888yECRPCGoZb4jY3rcL25vP5o4466umnn/7Lv/zLMpsj3ODkf/7nfx555BH3HkVwAHzigbyhoWHKlClTpkypq6sLR9/9HMPYh3DvuIpMawgredRRRz3zzDODBw8Oz24tZw0zmUwul0uSpLa29t/+7d+uvPLKcHeychaYyWTuueeepqam8ncdCA7gAKyN4447bsGCBRMnTgxXppR5fiHM3lixYsVjjz1Wka/7YYzksMMO+9WvftW/f/8K3tYznKMpFAqTJ0/+q7/6q9AxpS0qpNXSpUuffvrpMKfVpwvBARBFURS+4p999tkLFiw4+uijw8BG+QMSYQbDz3/+8507d5Y/oSEsoaGh4bHHHqtsbRSXH6aYPPDAAyNGjCjn3ErYdffff3+034+YAcEBHPhjG/l8/sILL3z00Udra2srdW1FGCDZvn37ww8/HFXuTupTpkw59thjW+iRJcWbtT/00EN9+/YNtw8pYTlhLGfu3LlvvvlmBS/MAcEBdODaSJLkvPPOe/DBB8OhsVJXcoaj7IIFC956663yD7phPa+44opx48a16APSwlmb3r17//SnPy3euqO02NqxY8esWbOiStzJFAQH0JF/JcVxkiSDBw+eNm1a+HJf8UmO4Yhb5mJDrwwYMODOO+8sf2bJ/sRNPp8fPXr0RRddVPIgR/D4449XsOFAcAAdT/ji3rVr1wcffLC2trbMI+vHfsXftm3bM888U5Gv+Gma/t3f/V337t3DdaetkGJpmv7gBz/o0aNHaa8YNvm///u/V6xY4fpYBAfwGf59FMeFQuHmm28+5phjKn5PzOLhdtWqVWUebsN6HnfccRMmTGi10YLwon379v32t79d2sBP+KkdO3Y8++yzkQcdIziAz3JtHH300ZMmTars2EbxcBtF0bx58yq18Ouvvz6Xy7XmYTsMckycOLFnz57h9mXNXUIYFwnB4VoVWplnqdAhj0zt4Q7NYYaBWxpUtgluvvnm6urq0o6m+xbGIZ577rmKhNHhhx9+9tlnt8QUk31/5MJj4caPH3/fffeVNnU0iqIXXnhh69atdXV1ez9JDlr8V7ddQIdTKBTCQzTaVlgHb0cFhzcGDx48duzYFhreyGQyGzdufO2116LyJnCEdbvwwgs7d+5cqXuVNndb/vqv/zrcFqy5rx5+ZO3ata+//nrkrApGOGDfgwpf+tKXBg0atGvXrja8SXOaprlcbsOGDU888YT3pSLvbBRFV111VS6Xa4lLTMNMi9dee+2DDz4o52ltYYyhU6dOY8eOjcq+1KUE4Ukrxx577NChQxcvXlzCs2TDdUAvv/zyCSec0BJtB4KDA0G4OPCyyy67+OKL28P6vPHGG4KjIrWRJEl9ff0ZZ5wR7Tn3UfFAjKJo+fLl4VqVkoemilftHnnkka18PqUoPFdlzJgxixcvLnl8ZdmyZZFpHAgO2LcdO3aE0xktd6ul/fnGHMfx1q1bvR0VCY40Tbt3715XV9dyLxFF0e9+97syj7LhZ0eMGBHHcYve7OtT1+HUU08t51G3K1asiNpihAbBAR1JHMfhF30b3rwok8mEuavejsoOQrToQfrtt98u84XC5I+TTjqpDYcHwqfu6KOP7tOnz9q1a5t7y9Sw+Rs2bNi9e3d1dbV5o7TeR9cuAA74lAmDAe+//345wRHu3lFXV3fUUUe1YXAUV+PYY48tYTXC5q9ZsybsDRAcAJW0ffv29957r8wjfRRFffv27du3b9SmEyDCkMbhhx9e8mps27Zt8+bNkQtVEBwAlRKOqVu2bPnwww+j8kY4oijq379/uN9XGwZHeOkjjjii5M1JkkRwIDgAKm/79u2NjY3lH+b79+8ftY+nrfbr16+EYggnmNI03bRpk08FggOg8sFRkRu1HXTQQe1kYKC+vr60NQnltGXLFp8KBAdAxYRD8s6dO/P5fPmt0LVr1zbfouJjdcMVxSVP44icUkFwAFRWU1NTVImZnp06dWonW1RVVVXOhdllnmACwQHwMcJdW8r/Qt9+hgTKXJM2vI0NggPgABRGNTp37hzGA8oc5Ni5c2c7SY1du3aVMyulPZwbQnAAHGi6dOlSVVVV/nLC1If2YPv27dGeG8OX0CthzqnbjCI4ACocHGU++iQcp8PVpO3hOP3BBx+UsCbhRqVRFDU0NPhUIDgAKiYckuvq6sLD4UpuhRAcb731VhRF4VYWbbVF4aVXrlwZlfoAtmw2271798gIB4IDoLLq6+v79OlT/nLWrl27ffv29nCcDk98LU1NTU24oQgIDoDKCLMcqqqqevbsGZU9wvHee++FoYU2HOHIZrNpmv72t78tYTXC5vfq1SucUjHCgeAAqJgwayE8dK1kaZpms9mmpqZXXnklaru7m4c7fa1fv/53v/tdCatRfARdXV2dZ9MjOAAq78gjjyxzCeHwPH/+/DYcG0iSJE3TJUuWbN68uYSpJO3tiTAIDoADzec///movFMh4Qg9f/78HTt2hPMarb8VmUwmk8k89dRTUUkzRsM6H3PMMZH7miM4ACp+kI6iaNCgQV26dCkUCiUPThQKhTiOV65cuWjRojRNW3+EIJzW2b59+5w5c6KShijCjwwePDgygQPBAdASwXHooYeGQY5yDrThZx966KEw0tDKGxJy4de//vWqVaviOC5hAkeapg0NDYMGDRIcCA6AygdHkiS5XG748OFRqfeu2PuQP2vWrDVr1hRvotXK5TR16tTSciFs+ODBgz/3uc+laVrOfgDBAfCJTj311Ki8yZLhpMYf/vCHn/3sZyXcVrwcSZJkMpmXXnrpqaeeCglV2nJOOeWU1k8lEBzAZ0IYDxg+fPjBBx9czjSOaM+FqZMnT96wYUMJ5zXK3Iq77rorn8+XNjhRKBRyudxpp50WOZ+C4ABokV92cVwoFPr06XPiiSdmMpkyz6rEcbxhw4Y77rij1QY5kiTJZrPz589/7LHH4jguYXgjXEM7cODA4447TnAgOABaShiKGDNmTPmJEJpjypQpL730UjabLecx8fsjrHBjY+O1115b8oBKaKzRo0fX1NSEszM+EggOgMrLZrNRFI0cObJ79+5lHnGLBXDFFVfs3r27pcc5wvDGbbfdtnTp0mw2W1pzJEkSx/F5553nk4DgAGhBYaJlnz59Ro0aFZV3rUoURYVCIZvNvvzyy9ddd11p5zj2Uz6fz+Vyc+bM+Yd/+IeSayPE1he/+MWhQ4e6PgXBAdAaLrvssqgSN/YOAw8/+clPpkyZksvl8vl8xVc1XM37xhtvXHTRRfl8Pk3TkodS0jS99NJLc7lcmXNmQXAAfPoX/TRNv/zlLw8bNqwiX/TDZI5vf/vbM2fOzOVyTU1NFTy3ks/ns9ns6tWrzz777I0bN5Z8RUy4CLZPnz7jx4+Pyh7aAcEBsL+JcM0111RkaWHIIUmSCRMm/PKXv6yqqqrILc/TNA1nUt56661Ro0YtX7685JMp0Z7rUy699NKDDjrIdFEEB0BrCIMcZ5111uDBg8M8jPLjIJPJ7N69+4ILLrjzzjvjOI7juJzTK2E6SC6XW7BgwYgRI37729+WcyFMGBdpaGi48sorzd5AcAC0nkKh0KlTp+9973sVXGAYNrjxxhvHjx+/du3aXC4X7XmUfLNSIzRQJpO55557vva1r61evbrMy27DFTRXX311nz59zN5AcAC04i++OC4UCuecc85XvvKVMPGz/GWGsMhms7/85S+HDRv2s5/9LCw5XBoTSuKTfrBQKIQJodlsNo7jRYsWnXbaadddd11TU1OZ17+ELe3fv//VV19teAPBAdCqwpf+OI7//u//PpfLhXMiFWmOEBnvvvvupZdeOmzYsOnTp2/dujWbzYaSiKKoUCgkexQKhfDScRzncrlMJrNo0aILLrjg5JNPnjdvXoiVMqeDhC29/fbbu3XrZniDtpWzC4DPoHCe4vjjj//mN7957733VvBuoeH+WlEULVmy5Bvf+MbAgQNHjx59xhlnDBo0qF+/fn88xrB58+YVK1bMnz9/9uzZzz///N6rV5Ft/OpXvzphwoRKDeSA4ABo9rf/QqHw/e9//8knn1y5cmUFH8MWlhPa4q233rr33nvvvffe7t27Dxgw4JBDDundu3fXrl0bGxs3bdr03nvvvfvuu+++++7elRBGQcrfujRN6+rq7r333lZ+whwIDoD/L0yP6Nat2/3333/66adnMpnK3qG8mB3heP/hhx9++OGHS5cu/aTRiGjPCZeKvHo2m83n8z/84Q+PPPJIwxu0i39xdgHwmRVOOpx22mk33nhjCx2Vw4TQMH8ijuNsNpvbY++5HWFWR6VyJ9TGOeecc9VVV6kNBAdAO/glGMdJktx6662nn356uLNnC71QuBolSZL8Hvu+eqXMivrzP//zBx54wJUpCA6AdiGcScnlctOnT//TP/3Tjj4eEE7f1NfXz5gxo0ePHq5MQXAAtKODdJIkBx988KOPPtrQ0FC8zKQjxlPYnOnTpw8ZMsTJFAQHQPsSTkMMHjx45syZtbW14XkrHa42wvDG5MmTx4wZ06Knh0BwAJTeHPl8/itf+crDDz9cU1PTsZojnBhKkuTuu+++/PLLw0PtvacIDoD2KJfL5fP5kSNH/sd//EcY5+gQgwTFe5j+4z/+4/XXX+9MCoIDoAM0R5IkI0eOfOKJJ3r27Nn+hwrCjcKqqqqmTZt23XXXqQ0EB0DHUDy38utf//qII47I5/PhQSftNo8aGhpmz5590UUXqQ0EB0BHEg7kX/ziF3/zm9+ECZjt7YYW4Qam+Xz++OOPX7BgwZlnnmmWKIIDoOMJ16307Nlz9uzZd9xxR6dOnQqFQnsY6gh3DSkUCoVC4Yorrpg7d+7RRx9tliiCA/7PL8ryf1lXZCGV3agDbItK24Q4jjNla4fNEe41fsMNN8ybN2/IkCFhqCM8OL4NVymfzw8YMODhhx/+13/917q6uo4yuRXBAa0k/LIu52kR4WETjY2N7WSLCoVCmQ+/CFuUz+c79Dvb2NhYKBSamprSkhTf1go+OK2ylZwkyYknnrhw4cLbb7+9rq4urHArZ0d4uTBL45vf/OYLL7xw/vnnhzVx83I6BENwtErYxnEURYMGDVq8eHEulyv5uJLJZJqamv7kT/4k2vN0zbbdoiOOOOLFF1+M47jMLRowYEA5W1SREYLw481dSFjn73znOxdeeGFVVVXJ+yFN006dOnXt2jWqxKBRSxzsC4VCdXX1TTfddP755991113Tp08PmRiGHFru4e9h9Cg8dSWKotGjR3/ve98bNmxYqFUDGwgO+JiDWbdu3U444YTKLrNt1dbWDh06tM23qDhIUM6rhx9v7rPRwzofdthhhx122AEfzSEsPv/5z0+bNu1v/uZvfvSjH82cOXP37t3h/81kMuWPeH2kM6I9T5GNouj000+fNGnSyJEjwx+GB8/63YLggI8/pJX5RTCTyYQB5HbyJbg9bFEmk8lms9XV1c1thY9dk6qqqhJ+tiIH2uIhtj13cxjqiKJoyJAhDz300N/+7d/+4he/mDlz5ttvv733VhTPFjV3+UHxubJRFPXq1WvMmDEXX3zx8OHDw66O2np4DwQHHWCc4wD7Rdm2WxReesKECWeccUY5J6o+4pBDDon2nDPa/2//n52PcfG2nlEUHXPMMXfffffNN988d+7cxx57bP78+WvWrNm7/MLFq8W3Zu/3qJiYxaGRvRule/fuJ5100jnnnDNy5MjevXsX61ZqIDiANsidKIrq6+vr6+vtjbbKjjRN6+vrx44dO3bs2E2bNi1evHj+/PmLFi1asWLFBx98EC5e3c9l1tXVDRw48IQTTjjllFO+/OUv9+vXL/x5KJhsNqs2EBxAmynzwp/P+HBFRfZVGHvIZDI9e/b8+te//vWvfz2KonXr1q1atWrlypUrVqzYuHHjhg0b1q9fv3Xr1l27dqVpWlNTU1tb26tXr169eh188MEDBw4cOHBg//79+/fvXxz5CDVjrgaCA2gXDoDbeBwAb0FoguKcnmw226dPnz59+oTLSYoKhULx2pZPyogwntH+Z7SA4ABo4/LYOz7SNC3OBo3juFOnTsW/H/5O+AvFdjSegeAAoJT42Lsw9v4L8gLBAUCLVIidwGeWc4QAgOAAAAQHAIDgAAAEBwAgOAAAyueyWCogPB69zKeVAu1N+Edd2XvnIzigdFVVVZ4sBQee8I+6qqrKrkBw0MbCzZuXLFkyatQoX4PgwJPJZJYuXVr8xw6Cg7YRImP9+vX/+Z//aW/AAf+PHQQHbfwdyJMt4UAVnjBnPyA4aBdffcwYBWAffCsFAAQHACA4AAAEBwAgOAAAwQEAIDgAAMEBACA4AADBAQAIDgAAwQEACA4AQHAAAAgOAEBwAAAIDgBAcAAAggMAQHAAAIIDABAcAACCAwAQHAAAggMAEBwAgOAAABAcAIDgAAAEBwCA4AAABAcAgOAAAAQHACA4AAAEBwAgOAAAwQEAIDgAAMEBACA4AADBAQAIDgAAwQEACA4AQHAAAAgOAEBwAAAIDgBAcAAAggMAQHAAAIIDABAcAACCAwAQHAAAggMAEBwAgOAAABAcAIDgAAAEBwCA4AAABAcAgOAAAAQHACA4AAAEBwAgOAAAwQEAIDgAAMEBACA4AADBAQAIDgAAwQEACA4AQHAAAAgOAEBwAAAIDgBAcAAAggMAQHAAAIIDABAcAACCAwAQHAAAggMAEBwAgOAAABAcAIDgAAAEBwCA4AAABAcAgOAAAAQHACA4AAAEBwAgOAAAwQEAIDgAAMEBACA4AADBAQAIDgAAwQEACA4AQHAAAAgOAEBwAAAIDgBAcAAAggMAQHAAAIIDABAcAACCAwAQHAAAggMAEBwAgOAAABAcAIDgAAAEh10AAAgOAEBwAAAIDgBAcAAAggMAQHAAAIIDAEBwAACCAwAQHAAAggMAEBwAgOAAABAcAIDgAAAQHACA4AAABAcAgOAAAAQHACA4AAAEBwAgOAAABAcAIDgAAMEBACA4AADBAQAIDgAAwQEACA4AAMEBAAgOAOCAkWuh5WYymTiO41jQAEAHEA7ZmUymgwVHY2NjoVAoFAreQgBo/8Ihu7GxsSMFR5qm/fr1i6Iom81qDgBo/+I4TpKkX79+aZq2xPIzLbHcJEl27NjRcsMyAEBLSNO0S5cu2Wy2YwQHAMDeWmoOh44BgI6ohU5QGOEAAFqcy1YBAMEBAAgOAADBAQAIDgBAcAAACA4AQHAAAAgOAEBwAACCAwBAcAAAggMAEBwAAIIDABAcAACCAwAQHACA4AAAEBwAgOAAAAQHAIDgAAAEBwCA4AAAWsn/A/2h8Gm2pW6/AAAAAElFTkSuQmCC';
+    const MK_PATT = 'data:text/plain;base64,IDIzNCAyMzUgMjQwIDIzMyAyNDAgMjM0IDI0MCAyMzUgMjQwIDIzNyAyNDAgMjM4IDI0MCAyNDAgMjQwIDIzMgogMjI5IDI0MCAyNDAgMjQwIDI0MCAyNDAgMjQwIDI0MCAyNDAgMjQwIDI0MCAyNDAgMjQwIDI0MCAyNDAgMjI4CiAyMjcgMjQwIDI0MCAyNDAgMjQwIDI0MCAyNDAgMjQwIDI0MCAyNDAgMjQwIDI0MCAyNDAgMjQwIDI0MCAyMzkKIDI0MCAyNDAgMjQwIDI0MCAyNDAgMjQwIDI0MCAyNDAgMjQwIDI0MCAyNDAgMjQwIDI0MCAyNDAgMjQwIDI0MAogMjM2IDI0MCAyNDAgMjQwIDI0MCAyNDAgMjQwIDI0MCAyNDAgMjQwIDI0MCAyNDAgMjQwIDI0MCAyNDAgMjQwCiAyMzQgMjQwIDI0MCAyNDAgMjQwIDI0MCAyNDAgMjQwIDI0MCAyNDAgMjQwIDI0MCAyNDAgMjQwIDI0MCAyNDAKIDIzNiAyNDAgMjQwIDI0MCAyNDAgMjQwIDI0MCAyNDAgMjQwIDI0MCAyNDAgMjQwIDI0MCAyNDAgMjQwIDI0MAogMjMxIDI0MCAyNDAgMjQwIDI0MCAyNDAgMjQwIDI0MCAyNDAgMjQwIDI0MCAyNDAgMjQwIDI0MCAyNDAgMjQwCiAyMjkgMjQwIDI0MCAyNDAgMjQwIDI0MCAyNDAgMjQwIDI0MCAyNDAgMjQwIDI0MCAyNDAgMjQwIDI0MCAyNDAKIDIyNSAxNDkgMjQwIDI0MCAxODYgMjE2IDIyNSAxNzQgMjQwIDI0MCAyNDAgMjM3IDIzOCAyNDAgMjQwIDI0MAogMTUwIDEwNyAyMzggMjMxICA3NSAyMDggMTE1IDE0NyAyMzggMjI4IDIyMyAyMjYgMjM3IDE4MCAyMjYgMjQwCiAxNTAgIDYyIDE4MSAyMTMgIDYyIDE4NyAxMTMgMTY5IDE5NyAgNzIgIDI5IDIzNyAxMjAgIDUwICA1MyAyMDcKIDE0OSAgNjMgIDQ3ICA3OCAgNTMgMTg0IDExMyAxMDEgMTQyICAgNSAxNTAgMTUwICA0NSAyMTcgMTg2ICA4MwogMTIxICA4NCAyMjAgMjIyICA1OCAxODAgMTIxICA5MiAxMjggMTA5IDIzNyAxMjQgMTU1IDIzMiAxNjEgIDY0CiAxNDkgIDcxIDI0MCAyNDAgIDc2IDIxMCAgOTggMTA5IDEyMiAxMDggMjQwIDEyOSAgNTEgMTE5IDE2MSAxNTUKIDE0OSAxODYgMjQwIDI0MCAgOTggMjE5IDEzNSAxNTIgMjA3IDE5MSAyMzYgMjI3IDE1MiAgNzcgMTc1IDIwOQogMjM1IDIzNSAyNDAgMjMzIDI0MCAyMzQgMjQwIDIzNSAyNDAgMjM2IDI0MCAyMzggMjQwIDI0MCAyNDAgMjQwCiAyMjkgMjQwIDI0MCAyNDAgMjQwIDI0MCAyNDAgMjQwIDI0MCAyNDAgMjQwIDI0MCAyNDAgMjQwIDI0MCAyNDAKIDIyNyAyNDAgMjQwIDI0MCAyNDAgMjQwIDI0MCAyNDAgMjQwIDI0MCAyNDAgMjQwIDI0MCAyNDAgMjQwIDI0MAogMjQwIDI0MCAyNDAgMjQwIDI0MCAyNDAgMjQwIDI0MCAyNDAgMjQwIDI0MCAyNDAgMjQwIDI0MCAyNDAgMjQwCiAyMzYgMjQwIDI0MCAyNDAgMjQwIDI0MCAyNDAgMjQwIDI0MCAyNDAgMjQwIDI0MCAyNDAgMjQwIDI0MCAyNDAKIDIzNCAyNDAgMjQwIDI0MCAyNDAgMjQwIDI0MCAyNDAgMjQwIDI0MCAyNDAgMjQwIDI0MCAyNDAgMjQwIDI0MAogMjM2IDI0MCAyNDAgMjQwIDI0MCAyNDAgMjQwIDI0MCAyNDAgMjQwIDI0MCAyNDAgMjQwIDI0MCAyNDAgMjQwCiAyMzIgMjQwIDI0MCAyNDAgMjQwIDI0MCAyNDAgMjQwIDI0MCAyNDAgMjQwIDI0MCAyNDAgMjQwIDI0MCAyNDAKIDIyOSAyNDAgMjQwIDI0MCAyNDAgMjQwIDI0MCAyNDAgMjQwIDI0MCAyNDAgMjQwIDI0MCAyNDAgMjQwIDI0MAogMjI1IDE1NiAyNDAgMjQwIDE4NiAyMTYgMjI1IDE4NiAyNDAgMjQwIDI0MCAyNDAgMjQwIDI0MCAyNDAgMjQwCiAxNTAgMTE3IDI0MCAyMzEgIDcyIDIwNiAxMTUgMTYyIDI0MCAyMzIgMjIzIDIzNyAyNDAgMTgwIDIyNiAyNDAKIDE1MCAgNzQgMTg3IDIxMyAgNTEgMTg0IDEwMyAxNjggMTk3ICA3OCAgMjkgMjM3IDEyMCAgNTAgIDUzIDIxNgogMTQ0ICA3NyAgNTEgIDc0ICA2MSAxODQgMTA2IDEwMSAxNDIgICA1IDE1MCAxNTIgIDUyIDIxNyAxODYgIDg1CiAxMTcgIDg5IDIxOSAyMTkgIDY1IDE4NCAxMjEgIDkyIDEyOCAxMDAgMjM2IDEyNSAxNTYgMjQwIDE3MCAgNzMKIDE0OCAgNzEgMjQwIDI0MCAgNzYgMjEwIDEwOSAxMDkgMTIxICA5OSAyNDAgMTM3ICA1MSAxMjAgMTY2IDE2NAogMTQwIDE4NiAyNDAgMjQwICA5OCAyMjAgMTUwIDE1NiAyMDcgMTkyIDIzNiAyMzAgMTUyICA3NyAxNzYgMjEyCiAyMzQgMjM1IDI0MCAyMzMgMjQwIDIzNCAyNDAgMjM1IDI0MCAyMzYgMjQwIDIzOCAyNDAgMjQwIDI0MCAyMzMKIDIyOSAyNDAgMjQwIDI0MCAyNDAgMjQwIDI0MCAyNDAgMjQwIDI0MCAyNDAgMjQwIDI0MCAyNDAgMjQwIDIzOQogMjI3IDI0MCAyNDAgMjQwIDI0MCAyNDAgMjQwIDI0MCAyNDAgMjQwIDI0MCAyNDAgMjQwIDI0MCAyNDAgMjQwCiAyNDAgMjQwIDI0MCAyNDAgMjQwIDI0MCAyNDAgMjQwIDI0MCAyNDAgMjQwIDI0MCAyNDAgMjQwIDI0MCAyNDAKIDIzNCAyNDAgMjQwIDI0MCAyNDAgMjQwIDI0MCAyNDAgMjQwIDI0MCAyNDAgMjQwIDI0MCAyNDAgMjQwIDI0MAogMjMyIDI0MCAyNDAgMjQwIDI0MCAyNDAgMjQwIDI0MCAyNDAgMjQwIDI0MCAyNDAgMjQwIDI0MCAyNDAgMjQwCiAyMzUgMjQwIDI0MCAyNDAgMjQwIDI0MCAyNDAgMjQwIDI0MCAyNDAgMjQwIDI0MCAyNDAgMjQwIDI0MCAyNDAKIDIzMiAyNDAgMjQwIDI0MCAyNDAgMjQwIDI0MCAyNDAgMjQwIDI0MCAyNDAgMjQwIDI0MCAyNDAgMjQwIDI0MAogMjI4IDI0MCAyNDAgMjQwIDI0MCAyNDAgMjQwIDI0MCAyNDAgMjQwIDI0MCAyNDAgMjQwIDI0MCAyNDAgMjQwCiAyMjUgMTU2IDI0MCAyNDAgMTgyIDIxMiAyMjUgMTgwIDI0MCAyNDAgMjQwIDI0MCAyNDAgMjQwIDI0MCAyNDAKIDE1MCAxMTYgMjM4IDIyOCAgNjYgMjA1IDExNSAxNTEgMjM4IDIzNiAyMjUgMjQwIDI0MCAxODAgMjI2IDI0MAogMTU2ICA4NCAxODYgMjExICA0NyAxODQgMTA5IDE3MCAyMDAgIDkyICAzMCAyNDAgMTIwICA1MCAgNTMgMjE2CiAxNDcgIDgzICA1MSAgNzMgIDUwIDE4NCAxMDYgMTEwIDE0OCAgMTcgMTUxIDE1MCAgNDUgMjE3IDE4NiAgODUKIDEyNyAgOTggMjE5IDIxOSAgNTggMTc5IDEwOSAxMDEgMTI4IDEwNyAyMzcgMTI1IDE1NSAyNDAgMTYzICA3MgogMTU1ICA4NiAyNDAgMjQwICA3NiAyMDEgIDg1IDEwOCAxMjEgIDk1IDIzMiAxMzcgIDUxIDExOCAxNTMgMTU1CiAxNDkgMTg5IDI0MCAyNDAgIDk4IDIyMCAxNDEgMTU0IDIwNiAxNzggMjM1IDIzMCAxNTIgIDc3IDE3NSAyMDkKCiAyMzIgMjI4IDIzOSAyNDAgMjQwIDI0MCAyNDAgMjQwIDI0MCAyNDAgMjQwIDIwNyAgODMgIDY0IDE1NSAyMDkKIDI0MCAyNDAgMjQwIDI0MCAyNDAgMjQwIDI0MCAyNDAgMjQwIDI0MCAyMjYgIDUzIDE4NiAxNjEgMTYxIDE3NQogMjQwIDI0MCAyNDAgMjQwIDI0MCAyNDAgMjQwIDI0MCAyNDAgMjQwIDE4MCAgNTAgMjE3IDIzMiAxMTkgIDc3CiAyNDAgMjQwIDI0MCAyNDAgMjQwIDI0MCAyNDAgMjQwIDI0MCAyMzggMjM3IDEyMCAgNDUgMTU1ICA1MSAxNTIKIDIzOCAyNDAgMjQwIDI0MCAyNDAgMjQwIDI0MCAyNDAgMjQwIDIzNyAyMjYgMjM3IDE1MCAxMjQgMTI5IDIyNwogMjQwIDI0MCAyNDAgMjQwIDI0MCAyNDAgMjQwIDI0MCAyNDAgMjQwIDIyMyAgMjkgMTUwIDIzNyAyNDAgMjM2CiAyMzcgMjQwIDI0MCAyNDAgMjQwIDI0MCAyNDAgMjQwIDI0MCAyNDAgMjI4ICA3MiAgIDUgMTA5IDEwOCAxOTEKIDI0MCAyNDAgMjQwIDI0MCAyNDAgMjQwIDI0MCAyNDAgMjQwIDI0MCAyMzggMTk3IDE0MiAxMjggMTIyIDIwNwogMjM1IDI0MCAyNDAgMjQwIDI0MCAyNDAgMjQwIDI0MCAyNDAgMTc0IDE0NyAxNjkgMTAxICA5MiAxMDkgMTUyCiAyNDAgMjQwIDI0MCAyNDAgMjQwIDI0MCAyNDAgMjQwIDI0MCAyMjUgMTE1IDExMyAxMTMgMTIxICA5OCAxMzUKIDIzNCAyNDAgMjQwIDI0MCAyNDAgMjQwIDI0MCAyNDAgMjQwIDIxNiAyMDggMTg3IDE4NCAxODAgMjEwIDIxOQogMjQwIDI0MCAyNDAgMjQwIDI0MCAyNDAgMjQwIDI0MCAyNDAgMTg2ICA3NSAgNjIgIDUzICA1OCAgNzYgIDk4CiAyMzMgMjQwIDI0MCAyNDAgMjQwIDI0MCAyNDAgMjQwIDI0MCAyNDAgMjMxIDIxMyAgNzggMjIyIDI0MCAyNDAKIDI0MCAyNDAgMjQwIDI0MCAyNDAgMjQwIDI0MCAyNDAgMjQwIDI0MCAyMzggMTgxICA0NyAyMjAgMjQwIDI0MAogMjM1IDI0MCAyNDAgMjQwIDI0MCAyNDAgMjQwIDI0MCAyNDAgMTQ5IDEwNyAgNjIgIDYzICA4NCAgNzEgMTg2CiAyMzQgMjI5IDIyNyAyNDAgMjM2IDIzNCAyMzYgMjMxIDIyOSAyMjUgMTUwIDE1MCAxNDkgMTIxIDE0OSAxNDkKIDI0MCAyNDAgMjQwIDI0MCAyNDAgMjQwIDI0MCAyNDAgMjQwIDI0MCAyNDAgMjE2ICA4NSAgNzMgMTY0IDIxMgogMjQwIDI0MCAyNDAgMjQwIDI0MCAyNDAgMjQwIDI0MCAyNDAgMjQwIDIyNiAgNTMgMTg2IDE3MCAxNjYgMTc2CiAyNDAgMjQwIDI0MCAyNDAgMjQwIDI0MCAyNDAgMjQwIDI0MCAyNDAgMTgwICA1MCAyMTcgMjQwIDEyMCAgNzcKIDI0MCAyNDAgMjQwIDI0MCAyNDAgMjQwIDI0MCAyNDAgMjQwIDI0MCAyNDAgMTIwICA1MiAxNTYgIDUxIDE1MgogMjM4IDI0MCAyNDAgMjQwIDI0MCAyNDAgMjQwIDI0MCAyNDAgMjQwIDIzNyAyMzcgMTUyIDEyNSAxMzcgMjMwCiAyNDAgMjQwIDI0MCAyNDAgMjQwIDI0MCAyNDAgMjQwIDI0MCAyNDAgMjIzICAyOSAxNTAgMjM2IDI0MCAyMzYKIDIzNiAyNDAgMjQwIDI0MCAyNDAgMjQwIDI0MCAyNDAgMjQwIDI0MCAyMzIgIDc4ICAgNSAxMDAgIDk5IDE5MgogMjQwIDI0MCAyNDAgMjQwIDI0MCAyNDAgMjQwIDI0MCAyNDAgMjQwIDI0MCAxOTcgMTQyIDEyOCAxMjEgMjA3CiAyMzUgMjQwIDI0MCAyNDAgMjQwIDI0MCAyNDAgMjQwIDI0MCAxODYgMTYyIDE2OCAxMDEgIDkyIDEwOSAxNTYKIDI0MCAyNDAgMjQwIDI0MCAyNDAgMjQwIDI0MCAyNDAgMjQwIDIyNSAxMTUgMTAzIDEwNiAxMjEgMTA5IDE1MAogMjM0IDI0MCAyNDAgMjQwIDI0MCAyNDAgMjQwIDI0MCAyNDAgMjE2IDIwNiAxODQgMTg0IDE4NCAyMTAgMjIwCiAyNDAgMjQwIDI0MCAyNDAgMjQwIDI0MCAyNDAgMjQwIDI0MCAxODYgIDcyICA1MSAgNjEgIDY1ICA3NiAgOTgKIDIzMyAyNDAgMjQwIDI0MCAyNDAgMjQwIDI0MCAyNDAgMjQwIDI0MCAyMzEgMjEzICA3NCAyMTkgMjQwIDI0MAogMjQwIDI0MCAyNDAgMjQwIDI0MCAyNDAgMjQwIDI0MCAyNDAgMjQwIDI0MCAxODcgIDUxIDIxOSAyNDAgMjQwCiAyMzUgMjQwIDI0MCAyNDAgMjQwIDI0MCAyNDAgMjQwIDI0MCAxNTYgMTE3ICA3NCAgNzcgIDg5ICA3MSAxODYKIDIzNSAyMjkgMjI3IDI0MCAyMzYgMjM0IDIzNiAyMzIgMjI5IDIyNSAxNTAgMTUwIDE0NCAxMTcgMTQ4IDE0MAogMjMzIDIzOSAyNDAgMjQwIDI0MCAyNDAgMjQwIDI0MCAyNDAgMjQwIDI0MCAyMTYgIDg1ICA3MiAxNTUgMjA5CiAyNDAgMjQwIDI0MCAyNDAgMjQwIDI0MCAyNDAgMjQwIDI0MCAyNDAgMjI2ICA1MyAxODYgMTYzIDE1MyAxNzUKIDI0MCAyNDAgMjQwIDI0MCAyNDAgMjQwIDI0MCAyNDAgMjQwIDI0MCAxODAgIDUwIDIxNyAyNDAgMTE4ICA3NwogMjQwIDI0MCAyNDAgMjQwIDI0MCAyNDAgMjQwIDI0MCAyNDAgMjQwIDI0MCAxMjAgIDQ1IDE1NSAgNTEgMTUyCiAyMzggMjQwIDI0MCAyNDAgMjQwIDI0MCAyNDAgMjQwIDI0MCAyNDAgMjQwIDI0MCAxNTAgMTI1IDEzNyAyMzAKIDI0MCAyNDAgMjQwIDI0MCAyNDAgMjQwIDI0MCAyNDAgMjQwIDI0MCAyMjUgIDMwIDE1MSAyMzcgMjMyIDIzNQogMjM2IDI0MCAyNDAgMjQwIDI0MCAyNDAgMjQwIDI0MCAyNDAgMjQwIDIzNiAgOTIgIDE3IDEwNyAgOTUgMTc4CiAyNDAgMjQwIDI0MCAyNDAgMjQwIDI0MCAyNDAgMjQwIDI0MCAyNDAgMjM4IDIwMCAxNDggMTI4IDEyMSAyMDYKIDIzNSAyNDAgMjQwIDI0MCAyNDAgMjQwIDI0MCAyNDAgMjQwIDE4MCAxNTEgMTcwIDExMCAxMDEgMTA4IDE1NAogMjQwIDI0MCAyNDAgMjQwIDI0MCAyNDAgMjQwIDI0MCAyNDAgMjI1IDExNSAxMDkgMTA2IDEwOSAgODUgMTQxCiAyMzQgMjQwIDI0MCAyNDAgMjQwIDI0MCAyNDAgMjQwIDI0MCAyMTIgMjA1IDE4NCAxODQgMTc5IDIwMSAyMjAKIDI0MCAyNDAgMjQwIDI0MCAyNDAgMjQwIDI0MCAyNDAgMjQwIDE4MiAgNjYgIDQ3ICA1MCAgNTggIDc2ICA5OAogMjMzIDI0MCAyNDAgMjQwIDI0MCAyNDAgMjQwIDI0MCAyNDAgMjQwIDIyOCAyMTEgIDczIDIxOSAyNDAgMjQwCiAyNDAgMjQwIDI0MCAyNDAgMjQwIDI0MCAyNDAgMjQwIDI0MCAyNDAgMjM4IDE4NiAgNTEgMjE5IDI0MCAyNDAKIDIzNSAyNDAgMjQwIDI0MCAyNDAgMjQwIDI0MCAyNDAgMjQwIDE1NiAxMTYgIDg0ICA4MyAgOTggIDg2IDE4OQogMjM0IDIyOSAyMjcgMjQwIDIzNCAyMzIgMjM1IDIzMiAyMjggMjI1IDE1MCAxNTYgMTQ3IDEyNyAxNTUgMTQ5CgogMjA5IDE3NSAgNzcgMTUyIDIyNyAyMzYgMTkxIDIwNyAxNTIgMTM1IDIxOSAgOTggMjQwIDI0MCAxODYgMTQ5CiAxNTUgMTYxIDExOSAgNTEgMTI5IDI0MCAxMDggMTIyIDEwOSAgOTggMjEwICA3NiAyNDAgMjQwICA3MSAxNDkKICA2NCAxNjEgMjMyIDE1NSAxMjQgMjM3IDEwOSAxMjggIDkyIDEyMSAxODAgIDU4IDIyMiAyMjAgIDg0IDEyMQogIDgzIDE4NiAyMTcgIDQ1IDE1MCAxNTAgICA1IDE0MiAxMDEgMTEzIDE4NCAgNTMgIDc4ICA0NyAgNjMgMTQ5CiAyMDcgIDUzICA1MCAxMjAgMjM3ICAyOSAgNzIgMTk3IDE2OSAxMTMgMTg3ICA2MiAyMTMgMTgxICA2MiAxNTAKIDI0MCAyMjYgMTgwIDIzNyAyMjYgMjIzIDIyOCAyMzggMTQ3IDExNSAyMDggIDc1IDIzMSAyMzggMTA3IDE1MAogMjQwIDI0MCAyNDAgMjM4IDIzNyAyNDAgMjQwIDI0MCAxNzQgMjI1IDIxNiAxODYgMjQwIDI0MCAxNDkgMjI1CiAyNDAgMjQwIDI0MCAyNDAgMjQwIDI0MCAyNDAgMjQwIDI0MCAyNDAgMjQwIDI0MCAyNDAgMjQwIDI0MCAyMjkKIDI0MCAyNDAgMjQwIDI0MCAyNDAgMjQwIDI0MCAyNDAgMjQwIDI0MCAyNDAgMjQwIDI0MCAyNDAgMjQwIDIzMQogMjQwIDI0MCAyNDAgMjQwIDI0MCAyNDAgMjQwIDI0MCAyNDAgMjQwIDI0MCAyNDAgMjQwIDI0MCAyNDAgMjM2CiAyNDAgMjQwIDI0MCAyNDAgMjQwIDI0MCAyNDAgMjQwIDI0MCAyNDAgMjQwIDI0MCAyNDAgMjQwIDI0MCAyMzQKIDI0MCAyNDAgMjQwIDI0MCAyNDAgMjQwIDI0MCAyNDAgMjQwIDI0MCAyNDAgMjQwIDI0MCAyNDAgMjQwIDIzNgogMjQwIDI0MCAyNDAgMjQwIDI0MCAyNDAgMjQwIDI0MCAyNDAgMjQwIDI0MCAyNDAgMjQwIDI0MCAyNDAgMjQwCiAyMzkgMjQwIDI0MCAyNDAgMjQwIDI0MCAyNDAgMjQwIDI0MCAyNDAgMjQwIDI0MCAyNDAgMjQwIDI0MCAyMjcKIDIyOCAyNDAgMjQwIDI0MCAyNDAgMjQwIDI0MCAyNDAgMjQwIDI0MCAyNDAgMjQwIDI0MCAyNDAgMjQwIDIyOQogMjMyIDI0MCAyNDAgMjQwIDIzOCAyNDAgMjM3IDI0MCAyMzUgMjQwIDIzNCAyNDAgMjMzIDI0MCAyMzUgMjM0CiAyMTIgMTc2ICA3NyAxNTIgMjMwIDIzNiAxOTIgMjA3IDE1NiAxNTAgMjIwICA5OCAyNDAgMjQwIDE4NiAxNDAKIDE2NCAxNjYgMTIwICA1MSAxMzcgMjQwICA5OSAxMjEgMTA5IDEwOSAyMTAgIDc2IDI0MCAyNDAgIDcxIDE0OAogIDczIDE3MCAyNDAgMTU2IDEyNSAyMzYgMTAwIDEyOCAgOTIgMTIxIDE4NCAgNjUgMjE5IDIxOSAgODkgMTE3CiAgODUgMTg2IDIxNyAgNTIgMTUyIDE1MCAgIDUgMTQyIDEwMSAxMDYgMTg0ICA2MSAgNzQgIDUxICA3NyAxNDQKIDIxNiAgNTMgIDUwIDEyMCAyMzcgIDI5ICA3OCAxOTcgMTY4IDEwMyAxODQgIDUxIDIxMyAxODcgIDc0IDE1MAogMjQwIDIyNiAxODAgMjQwIDIzNyAyMjMgMjMyIDI0MCAxNjIgMTE1IDIwNiAgNzIgMjMxIDI0MCAxMTcgMTUwCiAyNDAgMjQwIDI0MCAyNDAgMjQwIDI0MCAyNDAgMjQwIDE4NiAyMjUgMjE2IDE4NiAyNDAgMjQwIDE1NiAyMjUKIDI0MCAyNDAgMjQwIDI0MCAyNDAgMjQwIDI0MCAyNDAgMjQwIDI0MCAyNDAgMjQwIDI0MCAyNDAgMjQwIDIyOQogMjQwIDI0MCAyNDAgMjQwIDI0MCAyNDAgMjQwIDI0MCAyNDAgMjQwIDI0MCAyNDAgMjQwIDI0MCAyNDAgMjMyCiAyNDAgMjQwIDI0MCAyNDAgMjQwIDI0MCAyNDAgMjQwIDI0MCAyNDAgMjQwIDI0MCAyNDAgMjQwIDI0MCAyMzYKIDI0MCAyNDAgMjQwIDI0MCAyNDAgMjQwIDI0MCAyNDAgMjQwIDI0MCAyNDAgMjQwIDI0MCAyNDAgMjQwIDIzNAogMjQwIDI0MCAyNDAgMjQwIDI0MCAyNDAgMjQwIDI0MCAyNDAgMjQwIDI0MCAyNDAgMjQwIDI0MCAyNDAgMjM2CiAyNDAgMjQwIDI0MCAyNDAgMjQwIDI0MCAyNDAgMjQwIDI0MCAyNDAgMjQwIDI0MCAyNDAgMjQwIDI0MCAyNDAKIDI0MCAyNDAgMjQwIDI0MCAyNDAgMjQwIDI0MCAyNDAgMjQwIDI0MCAyNDAgMjQwIDI0MCAyNDAgMjQwIDIyNwogMjQwIDI0MCAyNDAgMjQwIDI0MCAyNDAgMjQwIDI0MCAyNDAgMjQwIDI0MCAyNDAgMjQwIDI0MCAyNDAgMjI5CiAyNDAgMjQwIDI0MCAyNDAgMjM4IDI0MCAyMzYgMjQwIDIzNSAyNDAgMjM0IDI0MCAyMzMgMjQwIDIzNSAyMzUKIDIwOSAxNzUgIDc3IDE1MiAyMzAgMjM1IDE3OCAyMDYgMTU0IDE0MSAyMjAgIDk4IDI0MCAyNDAgMTg5IDE0OQogMTU1IDE1MyAxMTggIDUxIDEzNyAyMzIgIDk1IDEyMSAxMDggIDg1IDIwMSAgNzYgMjQwIDI0MCAgODYgMTU1CiAgNzIgMTYzIDI0MCAxNTUgMTI1IDIzNyAxMDcgMTI4IDEwMSAxMDkgMTc5ICA1OCAyMTkgMjE5ICA5OCAxMjcKICA4NSAxODYgMjE3ICA0NSAxNTAgMTUxICAxNyAxNDggMTEwIDEwNiAxODQgIDUwICA3MyAgNTEgIDgzIDE0NwogMjE2ICA1MyAgNTAgMTIwIDI0MCAgMzAgIDkyIDIwMCAxNzAgMTA5IDE4NCAgNDcgMjExIDE4NiAgODQgMTU2CiAyNDAgMjI2IDE4MCAyNDAgMjQwIDIyNSAyMzYgMjM4IDE1MSAxMTUgMjA1ICA2NiAyMjggMjM4IDExNiAxNTAKIDI0MCAyNDAgMjQwIDI0MCAyNDAgMjQwIDI0MCAyNDAgMTgwIDIyNSAyMTIgMTgyIDI0MCAyNDAgMTU2IDIyNQogMjQwIDI0MCAyNDAgMjQwIDI0MCAyNDAgMjQwIDI0MCAyNDAgMjQwIDI0MCAyNDAgMjQwIDI0MCAyNDAgMjI4CiAyNDAgMjQwIDI0MCAyNDAgMjQwIDI0MCAyNDAgMjQwIDI0MCAyNDAgMjQwIDI0MCAyNDAgMjQwIDI0MCAyMzIKIDI0MCAyNDAgMjQwIDI0MCAyNDAgMjQwIDI0MCAyNDAgMjQwIDI0MCAyNDAgMjQwIDI0MCAyNDAgMjQwIDIzNQogMjQwIDI0MCAyNDAgMjQwIDI0MCAyNDAgMjQwIDI0MCAyNDAgMjQwIDI0MCAyNDAgMjQwIDI0MCAyNDAgMjMyCiAyNDAgMjQwIDI0MCAyNDAgMjQwIDI0MCAyNDAgMjQwIDI0MCAyNDAgMjQwIDI0MCAyNDAgMjQwIDI0MCAyMzQKIDI0MCAyNDAgMjQwIDI0MCAyNDAgMjQwIDI0MCAyNDAgMjQwIDI0MCAyNDAgMjQwIDI0MCAyNDAgMjQwIDI0MAogMjQwIDI0MCAyNDAgMjQwIDI0MCAyNDAgMjQwIDI0MCAyNDAgMjQwIDI0MCAyNDAgMjQwIDI0MCAyNDAgMjI3CiAyMzkgMjQwIDI0MCAyNDAgMjQwIDI0MCAyNDAgMjQwIDI0MCAyNDAgMjQwIDI0MCAyNDAgMjQwIDI0MCAyMjkKIDIzMyAyNDAgMjQwIDI0MCAyMzggMjQwIDIzNiAyNDAgMjM1IDI0MCAyMzQgMjQwIDIzMyAyNDAgMjM1IDIzNAoKIDE0OSAxNDkgMTIxIDE0OSAxNTAgMTUwIDIyNSAyMjkgMjMxIDIzNiAyMzQgMjM2IDI0MCAyMjcgMjI5IDIzNAogMTg2ICA3MSAgODQgIDYzICA2MiAxMDcgMTQ5IDI0MCAyNDAgMjQwIDI0MCAyNDAgMjQwIDI0MCAyNDAgMjM1CiAyNDAgMjQwIDIyMCAgNDcgMTgxIDIzOCAyNDAgMjQwIDI0MCAyNDAgMjQwIDI0MCAyNDAgMjQwIDI0MCAyNDAKIDI0MCAyNDAgMjIyICA3OCAyMTMgMjMxIDI0MCAyNDAgMjQwIDI0MCAyNDAgMjQwIDI0MCAyNDAgMjQwIDIzMwogIDk4ICA3NiAgNTggIDUzICA2MiAgNzUgMTg2IDI0MCAyNDAgMjQwIDI0MCAyNDAgMjQwIDI0MCAyNDAgMjQwCiAyMTkgMjEwIDE4MCAxODQgMTg3IDIwOCAyMTYgMjQwIDI0MCAyNDAgMjQwIDI0MCAyNDAgMjQwIDI0MCAyMzQKIDEzNSAgOTggMTIxIDExMyAxMTMgMTE1IDIyNSAyNDAgMjQwIDI0MCAyNDAgMjQwIDI0MCAyNDAgMjQwIDI0MAogMTUyIDEwOSAgOTIgMTAxIDE2OSAxNDcgMTc0IDI0MCAyNDAgMjQwIDI0MCAyNDAgMjQwIDI0MCAyNDAgMjM1CiAyMDcgMTIyIDEyOCAxNDIgMTk3IDIzOCAyNDAgMjQwIDI0MCAyNDAgMjQwIDI0MCAyNDAgMjQwIDI0MCAyNDAKIDE5MSAxMDggMTA5ICAgNSAgNzIgMjI4IDI0MCAyNDAgMjQwIDI0MCAyNDAgMjQwIDI0MCAyNDAgMjQwIDIzNwogMjM2IDI0MCAyMzcgMTUwICAyOSAyMjMgMjQwIDI0MCAyNDAgMjQwIDI0MCAyNDAgMjQwIDI0MCAyNDAgMjQwCiAyMjcgMTI5IDEyNCAxNTAgMjM3IDIyNiAyMzcgMjQwIDI0MCAyNDAgMjQwIDI0MCAyNDAgMjQwIDI0MCAyMzgKIDE1MiAgNTEgMTU1ICA0NSAxMjAgMjM3IDIzOCAyNDAgMjQwIDI0MCAyNDAgMjQwIDI0MCAyNDAgMjQwIDI0MAogIDc3IDExOSAyMzIgMjE3ICA1MCAxODAgMjQwIDI0MCAyNDAgMjQwIDI0MCAyNDAgMjQwIDI0MCAyNDAgMjQwCiAxNzUgMTYxIDE2MSAxODYgIDUzIDIyNiAyNDAgMjQwIDI0MCAyNDAgMjQwIDI0MCAyNDAgMjQwIDI0MCAyNDAKIDIwOSAxNTUgIDY0ICA4MyAyMDcgMjQwIDI0MCAyNDAgMjQwIDI0MCAyNDAgMjQwIDI0MCAyMzkgMjI4IDIzMgogMTQwIDE0OCAxMTcgMTQ0IDE1MCAxNTAgMjI1IDIyOSAyMzIgMjM2IDIzNCAyMzYgMjQwIDIyNyAyMjkgMjM1CiAxODYgIDcxICA4OSAgNzcgIDc0IDExNyAxNTYgMjQwIDI0MCAyNDAgMjQwIDI0MCAyNDAgMjQwIDI0MCAyMzUKIDI0MCAyNDAgMjE5ICA1MSAxODcgMjQwIDI0MCAyNDAgMjQwIDI0MCAyNDAgMjQwIDI0MCAyNDAgMjQwIDI0MAogMjQwIDI0MCAyMTkgIDc0IDIxMyAyMzEgMjQwIDI0MCAyNDAgMjQwIDI0MCAyNDAgMjQwIDI0MCAyNDAgMjMzCiAgOTggIDc2ICA2NSAgNjEgIDUxICA3MiAxODYgMjQwIDI0MCAyNDAgMjQwIDI0MCAyNDAgMjQwIDI0MCAyNDAKIDIyMCAyMTAgMTg0IDE4NCAxODQgMjA2IDIxNiAyNDAgMjQwIDI0MCAyNDAgMjQwIDI0MCAyNDAgMjQwIDIzNAogMTUwIDEwOSAxMjEgMTA2IDEwMyAxMTUgMjI1IDI0MCAyNDAgMjQwIDI0MCAyNDAgMjQwIDI0MCAyNDAgMjQwCiAxNTYgMTA5ICA5MiAxMDEgMTY4IDE2MiAxODYgMjQwIDI0MCAyNDAgMjQwIDI0MCAyNDAgMjQwIDI0MCAyMzUKIDIwNyAxMjEgMTI4IDE0MiAxOTcgMjQwIDI0MCAyNDAgMjQwIDI0MCAyNDAgMjQwIDI0MCAyNDAgMjQwIDI0MAogMTkyICA5OSAxMDAgICA1ICA3OCAyMzIgMjQwIDI0MCAyNDAgMjQwIDI0MCAyNDAgMjQwIDI0MCAyNDAgMjM2CiAyMzYgMjQwIDIzNiAxNTAgIDI5IDIyMyAyNDAgMjQwIDI0MCAyNDAgMjQwIDI0MCAyNDAgMjQwIDI0MCAyNDAKIDIzMCAxMzcgMTI1IDE1MiAyMzcgMjM3IDI0MCAyNDAgMjQwIDI0MCAyNDAgMjQwIDI0MCAyNDAgMjQwIDIzOAogMTUyICA1MSAxNTYgIDUyIDEyMCAyNDAgMjQwIDI0MCAyNDAgMjQwIDI0MCAyNDAgMjQwIDI0MCAyNDAgMjQwCiAgNzcgMTIwIDI0MCAyMTcgIDUwIDE4MCAyNDAgMjQwIDI0MCAyNDAgMjQwIDI0MCAyNDAgMjQwIDI0MCAyNDAKIDE3NiAxNjYgMTcwIDE4NiAgNTMgMjI2IDI0MCAyNDAgMjQwIDI0MCAyNDAgMjQwIDI0MCAyNDAgMjQwIDI0MAogMjEyIDE2NCAgNzMgIDg1IDIxNiAyNDAgMjQwIDI0MCAyNDAgMjQwIDI0MCAyNDAgMjQwIDI0MCAyNDAgMjQwCiAxNDkgMTU1IDEyNyAxNDcgMTU2IDE1MCAyMjUgMjI4IDIzMiAyMzUgMjMyIDIzNCAyNDAgMjI3IDIyOSAyMzQKIDE4OSAgODYgIDk4ICA4MyAgODQgMTE2IDE1NiAyNDAgMjQwIDI0MCAyNDAgMjQwIDI0MCAyNDAgMjQwIDIzNQogMjQwIDI0MCAyMTkgIDUxIDE4NiAyMzggMjQwIDI0MCAyNDAgMjQwIDI0MCAyNDAgMjQwIDI0MCAyNDAgMjQwCiAyNDAgMjQwIDIxOSAgNzMgMjExIDIyOCAyNDAgMjQwIDI0MCAyNDAgMjQwIDI0MCAyNDAgMjQwIDI0MCAyMzMKICA5OCAgNzYgIDU4ICA1MCAgNDcgIDY2IDE4MiAyNDAgMjQwIDI0MCAyNDAgMjQwIDI0MCAyNDAgMjQwIDI0MAogMjIwIDIwMSAxNzkgMTg0IDE4NCAyMDUgMjEyIDI0MCAyNDAgMjQwIDI0MCAyNDAgMjQwIDI0MCAyNDAgMjM0CiAxNDEgIDg1IDEwOSAxMDYgMTA5IDExNSAyMjUgMjQwIDI0MCAyNDAgMjQwIDI0MCAyNDAgMjQwIDI0MCAyNDAKIDE1NCAxMDggMTAxIDExMCAxNzAgMTUxIDE4MCAyNDAgMjQwIDI0MCAyNDAgMjQwIDI0MCAyNDAgMjQwIDIzNQogMjA2IDEyMSAxMjggMTQ4IDIwMCAyMzggMjQwIDI0MCAyNDAgMjQwIDI0MCAyNDAgMjQwIDI0MCAyNDAgMjQwCiAxNzggIDk1IDEwNyAgMTcgIDkyIDIzNiAyNDAgMjQwIDI0MCAyNDAgMjQwIDI0MCAyNDAgMjQwIDI0MCAyMzYKIDIzNSAyMzIgMjM3IDE1MSAgMzAgMjI1IDI0MCAyNDAgMjQwIDI0MCAyNDAgMjQwIDI0MCAyNDAgMjQwIDI0MAogMjMwIDEzNyAxMjUgMTUwIDI0MCAyNDAgMjQwIDI0MCAyNDAgMjQwIDI0MCAyNDAgMjQwIDI0MCAyNDAgMjM4CiAxNTIgIDUxIDE1NSAgNDUgMTIwIDI0MCAyNDAgMjQwIDI0MCAyNDAgMjQwIDI0MCAyNDAgMjQwIDI0MCAyNDAKICA3NyAxMTggMjQwIDIxNyAgNTAgMTgwIDI0MCAyNDAgMjQwIDI0MCAyNDAgMjQwIDI0MCAyNDAgMjQwIDI0MAogMTc1IDE1MyAxNjMgMTg2ICA1MyAyMjYgMjQwIDI0MCAyNDAgMjQwIDI0MCAyNDAgMjQwIDI0MCAyNDAgMjQwCiAyMDkgMTU1ICA3MiAgODUgMjE2IDI0MCAyNDAgMjQwIDI0MCAyNDAgMjQwIDI0MCAyNDAgMjQwIDIzOSAyMzMKCg==';
+    const MK_CAM = 'data:application/octet-stream;base64,AAACgAAAAeBAgwrsW6bUSwAAAAAAAAAAQHQ3KqAAAAAAAAAAAAAAAAAAAAAAAAAAQIL0K3dHyf9AbbNowAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAD/wAAAAAAAAAAAAAAAAAAA/uWNa4AAAAL+3lTLAAAAAv17YFWAAAAA/VYLXIAAAAECCe0YgAAAAQIJlMOAAAABAdDcqoAAAAEBts2jAAAAAP+8OmzqkDy4=';
+    const MK_LIB = 'https://cdn.jsdelivr.net/npm/@ar-js-org/ar.js@3.4.7/three.js/build/ar-threex.mjs';
+    const MK_BASE = 0.11;   // tinggi model (±9 unit) ≈ lebar marker
+
+    const mkModal = document.getElementById('mk-modal');
+    const mkOverlay = document.getElementById('mk-overlay');
+    const mkHint = document.getElementById('mk-hint');
+    document.getElementById('mk-img').src = MK_IMG;
+
+    const markerRoot = new THREE.Group();
+    markerRoot.visible = false;
+    scene.add(markerRoot);
+    const markerContent = new THREE.Group();   // sumbu Y model -> sumbu Z marker (tegak lurus kertas)
+    markerContent.rotation.x = Math.PI / 2;
+    markerRoot.add(markerContent);
+    const markerPivot = new THREE.Group();
+    markerContent.add(markerPivot);
+
+    let mkScale = MK_BASE, mkActive = false, mkSource = null, mkContext = null, mkControls = null, mkLib = null;
+    let mkSaved = null;
+
+    function applyMkScale() {
+      mkScale = Math.max(MK_BASE * 0.3, Math.min(MK_BASE * 4, mkScale));
+      markerContent.scale.setScalar(mkScale);
+    }
+
+    function mkOrientation() {
+      if (!mkSource) return null;
+      const v = mkSource.domElement;
+      return v.videoWidth > v.videoHeight ? 'landscape' : 'portrait';
+    }
+
+    function mkResize() {
+      if (!mkActive || !mkSource) return;
+      mkSource.onResizeElement();
+      mkSource.copyElementSizeTo(renderer.domElement);
+      const w = parseFloat(renderer.domElement.style.width), h = parseFloat(renderer.domElement.style.height);
+      if (w && h) renderer.setSize(w, h, false);
+      if (mkContext && mkContext.arController) mkSource.copyElementSizeTo(mkContext.arController.canvas);
+    }
+    window.addEventListener('resize', () => setTimeout(mkResize, 50));
+    window.addEventListener('orientationchange', () => setTimeout(mkResize, 400));
+
+    async function startMarkerAR() {
+      mkModal.style.display = 'none';
+      try {
+        if (state.tourState === 'playing') stopCinematicTour(true);
+        mkHint.textContent = 'Memulai kamera…';
+        mkOverlay.style.display = 'block';
+        mkLib = mkLib || await import(MK_LIB);
+
+        mkSource = new mkLib.ArToolkitSource({ sourceType: 'webcam' });
+        await new Promise((res, rej) => mkSource.init(() => res(), (e) => rej(e || new Error('Kamera ditolak'))));
+        const vid = mkSource.domElement;
+        vid.style.zIndex = '0';
+        vid.setAttribute('playsinline', '');
+        await new Promise((res) => {
+          if (vid.readyState >= 2) res(); else vid.addEventListener('loadeddata', () => res(), { once: true });
+        });
+
+        mkContext = new mkLib.ArToolkitContext({ cameraParametersUrl: MK_CAM, detectionMode: 'mono' });
+        await new Promise((res) => mkContext.init(() => {
+          camera.projectionMatrix.copy(mkContext.getProjectionMatrix());
+          mkContext.arController.orientation = mkOrientation();
+          mkContext.arController.options.orientation = mkOrientation();
+          res();
+        }));
+        mkControls = new mkLib.ArMarkerControls(mkContext, markerRoot, {
+          type: 'pattern', patternUrl: MK_PATT, smooth: true, smoothCount: 5, smoothTolerance: 0.01, smoothThreshold: 2
+        });
+
+        // Siapkan scene
+        markerPivot.add(triacRootGroup);
+        markerPivot.add(extraObjectsGroup);
+        mkSaved = { bg: scene.background, fog: scene.fog, cam: camera.position.clone(), shadow: renderer.shadowMap.enabled };
+        scene.background = null; scene.fog = null;
+        benchMesh.visible = false; stageRing.visible = false;
+        renderer.shadowMap.enabled = false;
+        controls.enabled = false;
+        renderer.setPixelRatio(1);
+        document.body.style.background = 'transparent';
+        document.documentElement.style.background = 'transparent';
+        ['header', '#annotations-layer', '#part-info-card'].forEach((q) => {
+          const el = document.querySelector(q); if (el) el.style.display = 'none';
+        });
+        drawerEl.style.display = 'none';
+        mkScale = MK_BASE; applyMkScale();
+        mkActive = true;
+        mkResize();
+        setTimeout(mkResize, 600);
+        mkHint.textContent = 'Arahkan kamera ke marker Hiro';
+      } catch (err) {
+        console.error(err);
+        stopMarkerAR();
+        showToast('Gagal memulai AR Marker: ' + (err && (err.message || err.name) ? (err.message || err.name) : 'izin kamera / jaringan'));
+      }
+    }
+
+    function stopMarkerAR() {
+      const wasActive = mkActive;
+      mkActive = false;
+      try {
+        if (mkSource && mkSource.domElement) {
+          const v = mkSource.domElement;
+          if (v.srcObject) v.srcObject.getTracks().forEach((t) => t.stop());
+          v.remove();
+        }
+        if (mkControls && mkControls.dispose) mkControls.dispose();
+        if (mkContext && mkContext.arController && mkContext.arController.dispose) mkContext.arController.dispose();
+      } catch (e) { console.warn(e); }
+      mkSource = null; mkContext = null; mkControls = null;
+      markerRoot.visible = false;
+      mkOverlay.style.display = 'none';
+      if (!wasActive && !mkSaved) return;
+      scene.add(triacRootGroup);
+      scene.add(extraObjectsGroup);
+      if (mkSaved) {
+        scene.background = mkSaved.bg; scene.fog = mkSaved.fog;
+        renderer.shadowMap.enabled = mkSaved.shadow;
+        camera.position.copy(mkSaved.cam);
+        mkSaved = null;
+      }
+      benchMesh.visible = true; stageRing.visible = true;
+      controls.enabled = true;
+      document.body.style.background = ''; document.documentElement.style.background = '';
+      const cv = renderer.domElement;
+      cv.style.width = ''; cv.style.height = ''; cv.style.marginLeft = ''; cv.style.marginTop = '';
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+      renderer.setSize(window.innerWidth, window.innerHeight);
+      camera.aspect = window.innerWidth / window.innerHeight;
+      camera.updateProjectionMatrix();
+      controls.target.copy(INITIAL_CAM_TARGET);
+      controls.update();
+      ['header', '#part-info-card'].forEach((q) => {
+        const el = document.querySelector(q); if (el) el.style.display = '';
+      });
+      document.getElementById('annotations-layer').style.display = '';
+      drawerEl.style.display = '';
+    }
+
+    document.getElementById('btn-ar-marker').addEventListener('click', () => { mkModal.style.display = 'flex'; });
+    document.getElementById('mk-close').addEventListener('click', () => { mkModal.style.display = 'none'; });
+    document.getElementById('mk-start').addEventListener('click', startMarkerAR);
+    document.getElementById('mk-exit').addEventListener('click', stopMarkerAR);
+    document.getElementById('mk-bigger').addEventListener('click', () => { mkScale *= 1.25; applyMkScale(); });
+    document.getElementById('mk-smaller').addEventListener('click', () => { mkScale /= 1.25; applyMkScale(); });
+    document.getElementById('mk-rotate').addEventListener('click', () => { markerPivot.rotation.y += Math.PI / 6; });
+    document.getElementById('mk-split').addEventListener('click', () => setSplitTarget(state.splitTarget > 0.35 ? 0 : 0.68));
+
+    // =========================================================================
+    // 12. INISIALISASI AWAL & LOOP ANIMASI UTAMA
+    // =========================================================================
+    initAnatomyList();
+    updatePowerTelemetryUI();
+
+    if (window.innerWidth < 768) {
+      drawerEl.classList.add('collapsed');
+    }
+
+    const clock = new THREE.Clock();
+
+    function animate(time, frame) {
+
+      const dt = Math.min(clock.getDelta(), 0.05);
+
+      updateDissectionKinematics(dt);
+      stepAcBidirectionalSimulation(dt);
+      renderMiniOscilloscope();
+
+      if (state.tourState === 'playing') {
+        stepCinematicTour(dt);
+      } else if (state.cameraAnim) {
+        const anim = state.cameraAnim;
+        anim.elapsed += dt;
+        const rawT = Math.min(1, anim.elapsed / anim.duration);
+        const easeT = 1 - Math.pow(1 - rawT, 3);
+        camera.position.lerpVectors(anim.startPos, anim.endPos, easeT);
+        controls.target.lerpVectors(anim.startTarget, anim.endTarget, easeT);
+        if (rawT >= 1) state.cameraAnim = null;
+      }
+
+      if (mkActive) {
+        if (mkContext && mkContext.arController && mkSource && mkSource.domElement.readyState >= 2) {
+          mkContext.update(mkSource.domElement);
+          camera.projectionMatrix.copy(mkContext.getProjectionMatrix());
+          camera.projectionMatrixInverse.copy(camera.projectionMatrix).invert();
+          mkHint.style.display = markerRoot.visible ? 'none' : 'block';
+        }
+        camera.position.set(0, 0, 0);
+        camera.quaternion.set(0, 0, 0, 1);
+        camera.updateMatrixWorld(true);
+      } else if (renderer.xr.isPresenting) {
+        if (frame && hitTestSource && !arPlaced) {
+          const hits = frame.getHitTestResults(hitTestSource);
+          if (hits.length) {
+            const pose = hits[0].getPose(renderer.xr.getReferenceSpace());
+            reticle.visible = true;
+            reticle.matrix.fromArray(pose.transform.matrix);
+          } else {
+            reticle.visible = false;
+          }
+        }
+      } else {
+        controls.update();
+        updateAnnotationsProjection();
+      }
+      renderer.render(scene, camera);
+    }
+
+    window.addEventListener('load', () => {
+      renderer.setAnimationLoop(animate);
+    });
+  </script>
+</body>
+</html>
